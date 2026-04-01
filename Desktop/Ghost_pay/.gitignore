@@ -1,0 +1,91 @@
+
+# Ignore common system and dotfiles
+.*
+!/.gitignore
+!/.gitattributes
+!/.git/
+!.vscode/
+.DS_Store
+Thumbs.db
+
+# Ignore node modules and build artifacts
+node_modules/
+dist/
+build/
+coverage/
+
+# Logs and databases
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.env
+.env*.local
+.flaskenv
+.venv/
+venv/
+*.pyc
+__pycache__/
+
+# Specific to GhostPay
+/src/
+/public/
+/index.html
+/package.json
+/package-lock.json
+/vite.config.js
+
+# Specific to OpenClaw workspace
+.openclaw/
+MEMORY.md
+memory/
+AGENTS.md
+SOUL.md
+TOOLS.md
+USER.md
+HEARTBEAT.md
+BOOTSTRAP.md
+IDENTITY.md
+
+# Ignore the parent directory, as the .git is in Ghost_pay
+../
+
+# Ignore common OS files
+/Desktop/
+/Downloads/
+/Pictures/
+/Videos/
+/Documents/
+/Templates/
+/Public/
+/Music/
+/Games/
+/code/
+/Workspace/
+
+# Other project directories on the Desktop that might be showing up
+/alliance_forge/
+/claude-code/
+/Game/
+/itachi_on_sol/
+/rufus/
+/Snake game/
+/VirtualBox VMs/
+/hp_driver/
+/hp_rst_new/
+/mt5debian.sh
+/mt5linux.sh
+/protonvpn-stable-release_1.0.8_all.deb
+/sudo
+/wget-log
+/wget-log.1
+/discord.deb
+/Cursor.AppImage
+/eng_os98.txt
+/2.jpg
+/3.jpg
+/4.jpg
+/5.jpg
+/6.jpg
+/7.jpg
+/sp144911.exe
+/sp84620.exe
