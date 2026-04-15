@@ -1,0 +1,15 @@
+# Environment — never commit real credentials
+.env
+
+# Runtime database — generated at startup
+jobs.db
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Virtual environments
+venv/
+.venv/
+env/
