@@ -4,17 +4,44 @@ import {
   buildChatSystemPrompt,
   pickResearchLabel,
   createChatStream,
+  runTool,
   isAgentConfigured,
   formatAgentError,
 } from "@/lib/agent";
 
 const MAX_HISTORY = 12;
+const MAX_TOOL_ROUNDS = 4;
 
 function jsonError(status, error, message) {
   return new Response(JSON.stringify({ error, message }), {
     status,
     headers: { "Content-Type": "application/json" },
   });
+}
+
+function describeTool(name, input) {
+  switch (name) {
+    case "get_ecosystem_snapshot":
+      return "Pulling the freshest ecosystem snapshot…";
+    case "get_protocol_detail":
+      return `Fetching live TVL data for "${input?.slug ?? "protocol"}"…`;
+    case "search_mantle_protocols":
+      return `Searching Mantle protocols for "${input?.query ?? ""}"…`;
+    case "get_mantle_chain_status":
+      return "Checking the live Mantle chain status…";
+    default:
+      return `Running ${name}…`;
+  }
+}
+
+function collectSourcesFromToolResult(name, result, sources) {
+  if (!result) return;
+  if (result.url) sources.set(result.url, result.name ?? result.slug ?? result.url);
+  if (Array.isArray(result.results)) {
+    for (const r of result.results) {
+      if (r.url) sources.set(r.url, r.name ?? r.slug ?? r.url);
+    }
+  }
 }
 
 export async function POST(request) {
@@ -45,34 +72,69 @@ export async function POST(request) {
   const label = pickResearchLabel(lastUserMessage?.content, snapshot.protocols);
   const system = buildChatSystemPrompt({ ecosystem: snapshot.ecosystem, protocols: snapshot.protocols, signals, composability, netFlow });
 
-  let anthropicStream;
-  try {
-    anthropicStream = createChatStream({ system, messages: trimmed });
-  } catch (err) {
-    return jsonError(502, "agent_call_failed", formatAgentError(err));
-  }
-
   const encoder = new TextEncoder();
-  const stream = new ReadableStream({
-    start(controller) {
-      let closed = false;
-      const close = () => {
-        if (closed) return;
-        closed = true;
-        controller.close();
-      };
+  let currentStream = null;
 
-      anthropicStream.on("text", (delta) => {
-        controller.enqueue(encoder.encode(delta));
-      });
-      anthropicStream.on("end", close);
-      anthropicStream.on("error", (err) => {
-        controller.enqueue(encoder.encode(`\n\n⚠ ${formatAgentError(err)}`));
-        close();
-      });
+  const stream = new ReadableStream({
+    async start(controller) {
+      const enqueue = (text) => controller.enqueue(encoder.encode(text));
+      const sources = new Map();
+      let conversation = trimmed;
+
+      try {
+        for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
+          currentStream = createChatStream({ system, messages: conversation });
+
+          currentStream.on("text", (delta) => enqueue(delta));
+          currentStream.on("contentBlock", (block) => {
+            if (block.type === "server_tool_use" && block.name === "web_search") {
+              enqueue(`\n\n🔍 Searching the web: "${block.input?.query ?? ""}"\n\n`);
+            } else if (block.type === "web_search_tool_result" && Array.isArray(block.content)) {
+              for (const result of block.content) {
+                if (result.url) sources.set(result.url, result.title || result.url);
+              }
+            } else if (block.type === "tool_use") {
+              enqueue(`\n\n🛠 ${describeTool(block.name, block.input)}\n\n`);
+            }
+          });
+
+          const finalMessage = await currentStream.finalMessage();
+
+          if (finalMessage.stop_reason !== "tool_use") {
+            break;
+          }
+
+          const toolUseBlocks = finalMessage.content.filter((b) => b.type === "tool_use");
+          if (toolUseBlocks.length === 0) break;
+
+          conversation = [...conversation, { role: "assistant", content: finalMessage.content }];
+
+          const toolResults = await Promise.all(
+            toolUseBlocks.map(async (block) => {
+              const result = await runTool(block.name, block.input);
+              collectSourcesFromToolResult(block.name, result, sources);
+              return { type: "tool_result", tool_use_id: block.id, content: JSON.stringify(result) };
+            })
+          );
+
+          conversation = [...conversation, { role: "user", content: toolResults }];
+        }
+
+        if (sources.size > 0) {
+          enqueue("\n\n**Sources:**\n");
+          for (const [url, title] of sources) {
+            enqueue(`- [${title}](${url})\n`);
+          }
+        }
+
+        controller.close();
+      } catch (err) {
+        enqueue(`\n\n⚠ ${formatAgentError(err)}`);
+        controller.close();
+      }
     },
     cancel() {
-      anthropicStream.abort();
+      currentStream?.abort();
     },
   });
 

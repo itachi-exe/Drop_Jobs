@@ -1,4 +1,8 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { getSnapshot } from "./snapshot";
+import { rankSignals, computeComposability, computeNetFlow7d } from "./signals";
+import { getChainHeartbeat } from "./mantle";
+import { searchMantleProtocols, getProtocolDetail } from "./defillama";
 
 // Interpretation layer. Every brief below is generated at runtime by a real
 // LLM call against the live ranked signals — nothing here is a pre-written
@@ -143,23 +147,133 @@ ${signalLines}`;
 }
 
 export function buildChatSystemPrompt(context) {
-  return `You are the Conduit research agent for Mantle, talking directly with a researcher in a chat interface. Answer using ONLY the live data block below — never invent numbers, protocols, or events not in it. If asked about something outside this tracked set (a Mantle protocol not listed, another chain, price predictions, financial or investment advice), say plainly that it's outside what Conduit currently tracks rather than guessing. Write like a sharp analyst: direct, specific, no filler, no "as an AI" disclaimers. Keep answers to 2-5 sentences unless the question genuinely needs more.
+  return `You are the Conduit research agent for Mantle, talking directly with a researcher in a chat interface. This is a real research tool, not a demo — do actual work before answering.
+
+The block below is a snapshot of live data as of the start of this conversation; it may be a few minutes stale. You also have tools:
+- get_ecosystem_snapshot: pull the freshest ecosystem numbers if you need them re-confirmed.
+- get_protocol_detail: real live detail for ANY Mantle protocol by DefiLlama slug, not just the 6 below.
+- search_mantle_protocols: real search across every protocol DefiLlama tracks on Mantle, when asked about one not in the list below. Note its TVL may include multichain activity, not Mantle-only — say so if you cite it.
+- get_mantle_chain_status: live RPC heartbeat (block number, gas price) if asked how current the data is.
+- web_search: for background, definitions, or anything genuinely outside onchain Mantle data (e.g. "what is a liquidity book DEX").
+
+Rules:
+- Never invent numbers, protocols, or events. If you don't have real data for something, use a tool to get it, or say plainly it's outside what Conduit currently tracks.
+- Prefer your tools over web_search for anything about Mantle TVL/protocols — they're the source of truth, not a website's summary of it.
+- When you use web_search or a tool that returns a URL, that source is tracked automatically and appended as a "Sources" list after your answer — you don't need to format citations yourself, just write naturally and use the tools when they'd genuinely improve the answer.
+- Write like a sharp analyst: direct, specific, no filler, no "as an AI" disclaimers. Keep answers to 2-5 sentences unless the question genuinely needs more.
 
 ${buildResearchContext(context)}`;
 }
 
-// Real streaming call — returns the Anthropic SDK's MessageStream so the
-// route handler can pipe `text` events straight into a Response stream.
-export function createChatStream({ system, messages }) {
+const WEB_SEARCH_TOOL = { type: "web_search_20250305", name: "web_search", max_uses: 3 };
+
+export const CHAT_TOOLS = [
+  WEB_SEARCH_TOOL,
+  {
+    name: "get_ecosystem_snapshot",
+    description:
+      "Fetch the freshest live Mantle ecosystem snapshot: total tracked TVL, composability ratio, net 7d capital flow, and the full ranked signal list. Use when you need the numbers re-confirmed rather than relying on the (possibly few-minutes-stale) system prompt data.",
+    input_schema: { type: "object", properties: {}, required: [] },
+  },
+  {
+    name: "get_protocol_detail",
+    description:
+      "Fetch real live TVL detail for one specific Mantle protocol by its DefiLlama slug — works for any Mantle protocol, not just the 6 curated ones. Returns current/7d-ago/30d-ago TVL and a DefiLlama source URL. Use search_mantle_protocols first if you don't know the exact slug.",
+    input_schema: {
+      type: "object",
+      properties: {
+        slug: { type: "string", description: "DefiLlama protocol slug, e.g. 'agni-finance'." },
+      },
+      required: ["slug"],
+    },
+  },
+  {
+    name: "search_mantle_protocols",
+    description:
+      "Real search across every protocol DefiLlama tracks on Mantle (not just the 6 curated near-native ones). Use when asked about a Mantle protocol not already in your live data. Returns name, slug, category, TVL, and a DefiLlama source URL.",
+    input_schema: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "Protocol name or partial name to search for." },
+      },
+      required: ["query"],
+    },
+  },
+  {
+    name: "get_mantle_chain_status",
+    description: "Fetch the live Mantle mainnet RPC heartbeat: latest block number, block timestamp, gas price.",
+    input_schema: { type: "object", properties: {}, required: [] },
+  },
+];
+
+// Executes one CLIENT tool call for real — every branch hits a live RPC or
+// DefiLlama call, nothing here is a lookup table. Server tools (web_search)
+// are resolved by Anthropic directly and never reach this function. Errors
+// (including a real-world case: some multichain protocols' full DefiLlama
+// payload is 20-30MB+ and can take upwards of a minute — see
+// getProtocolMantleHistory) are caught and returned as an honest
+// tool_result the model can relay, rather than throwing and killing the
+// whole chat turn over one slow lookup.
+export async function runTool(name, input) {
+  try {
+    return await runToolUnsafe(name, input);
+  } catch (err) {
+    return { error: `Tool "${name}" failed: ${String(err?.message ?? err)}` };
+  }
+}
+
+async function runToolUnsafe(name, input) {
+  switch (name) {
+    case "get_ecosystem_snapshot": {
+      const snapshot = await getSnapshot();
+      const signals = rankSignals(snapshot.protocols);
+      const composability = computeComposability(snapshot.protocols);
+      const netFlow = computeNetFlow7d(snapshot.protocols);
+      return {
+        totalTvlUsd: snapshot.ecosystem.totalTvl,
+        totalTvl7dAgoUsd: snapshot.ecosystem.tvl7dAgo,
+        composabilityActivePct: composability.activePct,
+        composabilityIdlePct: composability.idlePct,
+        netFlow7dUsd: netFlow.value,
+        signals: signals.map((s) => ({ name: s.name, slug: s.slug, pctChange7d: s.pctChange7d, significance: s.significance })),
+        dataSource: snapshot.source,
+      };
+    }
+    case "get_protocol_detail": {
+      const detail = await getProtocolDetail(input?.slug);
+      if (!detail) {
+        return { error: `No Mantle TVL history found for slug "${input?.slug}". Try search_mantle_protocols first.` };
+      }
+      return detail;
+    }
+    case "search_mantle_protocols": {
+      const results = await searchMantleProtocols(input?.query ?? "");
+      return {
+        results,
+        note: "TVL for protocols outside Conduit's 6 curated near-native set may include multichain activity, not Mantle-only.",
+      };
+    }
+    case "get_mantle_chain_status":
+      return getChainHeartbeat();
+    default:
+      return { error: `Unknown tool: ${name}` };
+  }
+}
+
+// Real streaming call with tools — returns the Anthropic SDK's MessageStream
+// so the route handler can pipe `text` events straight into a Response
+// stream, and inspect tool_use/server_tool_use blocks for the agentic loop.
+export function createChatStream({ system, messages, tools = CHAT_TOOLS }) {
   const client = getClient();
   if (!client) {
     throw Object.assign(new Error("ANTHROPIC_API_KEY not configured"), { code: "NO_LLM_KEY" });
   }
   return client.messages.stream({
     model: MODEL,
-    max_tokens: 700,
+    max_tokens: 1024,
     system,
     messages,
+    tools,
   });
 }
 

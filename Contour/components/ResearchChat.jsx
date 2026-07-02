@@ -2,18 +2,92 @@
 
 import { useEffect, useRef, useState } from "react";
 
+const LINK_RE = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g;
+
+function linkify(text, keyPrefix) {
+  const parts = [];
+  let lastIndex = 0;
+  let match;
+  let i = 0;
+  LINK_RE.lastIndex = 0;
+  while ((match = LINK_RE.exec(text))) {
+    if (match.index > lastIndex) parts.push(text.slice(lastIndex, match.index));
+    parts.push(
+      <a
+        key={`${keyPrefix}-link-${i++}`}
+        href={match[2]}
+        target="_blank"
+        rel="noreferrer"
+        className="text-signal underline underline-offset-2 hover:text-paper"
+      >
+        {match[1]}
+      </a>
+    );
+    lastIndex = match.index + match[0].length;
+  }
+  if (lastIndex < text.length) parts.push(text.slice(lastIndex));
+  return parts;
+}
+
+// Renders the raw stream as: muted activity lines for real tool/search
+// calls (🔍/🛠), a distinct source list with real clickable links, and
+// normal prose with any inline [text](url) citations linkified.
+function MessageContent({ content }) {
+  const lines = content.split("\n");
+  return (
+    <div className="space-y-1">
+      {lines.map((line, i) => {
+        if (/^(🔍|🛠)/.test(line)) {
+          return (
+            <div key={i} className="font-mono text-[12px] italic text-paper-faint">
+              {line}
+            </div>
+          );
+        }
+        if (line.trim() === "**Sources:**") {
+          return (
+            <div key={i} className="mt-3 font-mono text-[11px] uppercase tracking-wider text-paper-faint">
+              Sources
+            </div>
+          );
+        }
+        const sourceMatch = line.match(/^-\s*\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/);
+        if (sourceMatch) {
+          return (
+            <a
+              key={i}
+              href={sourceMatch[2]}
+              target="_blank"
+              rel="noreferrer"
+              className="block truncate text-[13px] text-signal underline underline-offset-2 hover:text-paper"
+            >
+              {sourceMatch[1]}
+            </a>
+          );
+        }
+        if (line.trim() === "") return <div key={i} className="h-1.5" />;
+        return (
+          <p key={i} className="text-[14px] leading-relaxed">
+            {linkify(line, i)}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
 function Bubble({ message }) {
   const isUser = message.role === "user";
   return (
     <div className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
-      <div className={`max-w-[70%] ${isUser ? "items-end" : "items-start"} flex flex-col gap-1.5`}>
+      <div className={`${isUser ? "max-w-[70%] items-end" : "max-w-[85%] items-start"} flex flex-col gap-1.5`}>
         {!isUser && message.label && (
           <span className="rounded-full border border-hairline-strong px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-signal">
             {message.label}
           </span>
         )}
         <div
-          className={`rounded-2xl px-4 py-3 text-[14px] leading-relaxed ${
+          className={`rounded-2xl px-4 py-3 ${
             isUser
               ? "bg-paper text-ink"
               : message.errored
@@ -21,11 +95,15 @@ function Bubble({ message }) {
                 : "border border-hairline bg-panel text-paper-dim"
           }`}
         >
-          {message.content || (message.streaming ? <span className="inline-flex gap-1 align-middle">
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-paper-faint" style={{ animationDelay: "0ms" }} />
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-paper-faint" style={{ animationDelay: "150ms" }} />
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-paper-faint" style={{ animationDelay: "300ms" }} />
-          </span> : null)}
+          {message.content ? (
+            <MessageContent content={message.content} />
+          ) : message.streaming ? (
+            <span className="inline-flex gap-1 align-middle">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-paper-faint" style={{ animationDelay: "0ms" }} />
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-paper-faint" style={{ animationDelay: "150ms" }} />
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-paper-faint" style={{ animationDelay: "300ms" }} />
+            </span>
+          ) : null}
         </div>
       </div>
     </div>
@@ -126,7 +204,7 @@ export default function ResearchChat({ onBack, suggestedPrompts }) {
         <div>
           <div className="font-mono text-[11px] uppercase tracking-wider text-paper-faint">Conduit Research Agent</div>
           <div className="mt-1 text-[13px] text-paper-dim">
-            Every answer is grounded in the same live Mantle data as the dashboard — nothing outside the tracked set is guessed at.
+            Real tool calls against live Mantle data and the web — watch it search, then check its sources.
           </div>
         </div>
         <span className="flex items-center gap-1.5 rounded-full border border-hairline-strong px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-paper-dim">
@@ -139,7 +217,8 @@ export default function ResearchChat({ onBack, suggestedPrompts }) {
         {messages.length === 0 && (
           <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
             <p className="max-w-sm text-[14px] text-paper-faint">
-              Ask about any of the 6 tracked Mantle protocols, the ecosystem composability ratio, or this week's ranked signal.
+              Ask about any of the 6 tracked Mantle protocols, another Mantle protocol entirely, the composability
+              ratio, or this week's ranked signal — the agent will fetch and cite what it needs.
             </p>
             <div className="flex flex-wrap justify-center gap-2">
               {suggestedPrompts.map((prompt) => (

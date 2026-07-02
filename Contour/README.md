@@ -79,20 +79,42 @@ Four layers, in `lib/` + `app/api/`:
    agent calls once live data is in. Loading state is skeleton shimmer, not
    spinners; errors are shown inline, not swallowed.
 
-**Chat** (`components/ResearchChat.jsx`, `app/api/chat/route.js`) — a
-freeform research chat on top of the same pipeline, reachable via "Open
-Chat" in the nav or the hero's live brief card. Every turn is answered by a
-real, token-streamed Anthropic call (`client.messages.stream()`, piped into
-a `ReadableStream` response) whose system prompt embeds the exact same live
-snapshot/signal data as the dashboard — the model is explicitly told to
-refuse rather than guess about protocols, chains, or predictions outside
-that tracked set. Each agent reply is tagged with a topic label (e.g.
-"Agni Finance", "Composability", "Signal") determined deterministically by
-matching the question against the real protocol registry — not asked of
-the LLM — so the label can't drift from what the answer is actually
-grounded in. Streaming errors (e.g. no/invalid API key) are appended into
-the stream as visible text and rendered as an inline error bubble; there is
-no fallback canned response.
+**Chat** (`components/ResearchChat.jsx`, `app/api/chat/route.js`,
+`lib/agent.js`'s `CHAT_TOOLS`/`runTool`) — a real agentic research
+assistant, not a single stuffed-context completion. Reachable via "Open
+Chat" in the nav or the hero's live brief card. Every turn runs an actual
+tool-use loop (`app/api/chat/route.js`, capped at 4 rounds):
+
+- **web_search** — Anthropic's native hosted search tool
+  (`web_search_20250305`). The model decides when to search; results come
+  back with real URLs and titles, resolved server-side by Anthropic within
+  the same streamed request.
+- **get_ecosystem_snapshot** / **get_mantle_chain_status** — re-fetch the
+  live dashboard data or RPC heartbeat on demand, for when the model wants
+  the freshest read rather than what's in the system prompt.
+- **search_mantle_protocols** — real search across *every* protocol
+  DefiLlama tracks on Mantle, not just the 6 curated ones, so the agent can
+  answer about a protocol it wasn't pre-loaded with.
+- **get_protocol_detail** — real live TVL detail for any Mantle protocol by
+  slug, with its DefiLlama source URL. Bounded to a 15s timeout: some
+  multichain protocols' full DefiLlama payload is 20-30MB+ (Aave V3 alone
+  is ~28MB / ~100s to fetch in full) since the API returns every chain's
+  history, not just Mantle's slice — a timeout here fails honestly
+  (`{error: ...}` returned to the model to relay) rather than hanging the
+  chat turn for a minute.
+
+Each real tool call is streamed to the client as a visible status line
+(`🔍 Searching the web: "..."` / `🛠 Fetching live TVL data for "..."`)
+before its result comes back — the workflow is visible, not a black box.
+Every URL touched (web search results, DefiLlama source links) is collected
+server-side and appended as a clickable **Sources** list at the end of the
+answer. Each reply also gets a topic label (e.g. "Agni Finance",
+"Composability", "Signal") determined deterministically by matching the
+question against the real protocol registry — not asked of the LLM — so it
+can't drift from what the answer is actually grounded in. If a tool call or
+the model call itself fails (missing/invalid key, rate limit, etc.), the
+error is appended into the stream as visible text and rendered as an inline
+error bubble; there is no fallback canned response.
 
 `mockData`-shaped fallback (`lib/fallbackData.js`) is used **only** if a
 live snapshot fetch fails and there's no stale cache to serve instead — the
@@ -107,8 +129,10 @@ Default path is always live.
   computed from the snapshot.
 - `POST /api/brief` — `{ type: "ecosystem" | "signal" | "asset", slug? }`
   → calls the LLM live, returns the generated text.
-- `POST /api/chat` — `{ messages: [{ role, content }, ...] }` → streams a
-  live LLM reply as plain text; response header `X-Research-Label` carries
+- `POST /api/chat` — `{ messages: [{ role, content }, ...] }` → runs a real
+  agentic tool-use loop (web search + live Mantle data tools, see above)
+  and streams the reply as plain text, with visible tool-call status lines
+  and a Sources list appended. Response header `X-Research-Label` carries
   the deterministic topic label for the turn.
 
 ## Stack
