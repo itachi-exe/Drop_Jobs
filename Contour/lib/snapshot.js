@@ -12,10 +12,10 @@ async function buildLiveSnapshot() {
     getChainTvlHistory(),
     getChainHeartbeat(),
     Promise.all(
-      TRACKED_PROTOCOLS.map(async (protocol) => ({
-        ...protocol,
-        history: await getProtocolMantleHistory(protocol.slug),
-      }))
+      TRACKED_PROTOCOLS.map(async (protocol) => {
+        const { logo, history } = await getProtocolMantleHistory(protocol.slug);
+        return { ...protocol, logo: logo ?? protocol.logo, history };
+      })
     ),
   ]);
 

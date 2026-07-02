@@ -7,6 +7,12 @@
 // actively deployed to trade or earn; RWA/Liquid Staking/Bridge count as
 // held/passive exposure. This is a disclosed, real methodology built on
 // DefiLlama's own category taxonomy — not a fabricated number.
+//
+// `logo` is a verified-working default (curl-checked against DefiLlama's
+// icon CDN) used only if the live /protocol/{slug} fetch — which returns
+// the same field — fails; see lib/snapshot.js's fallback path. The glyph +
+// accent stay as a colored-initial fallback for the <img> to degrade to
+// if even the logo URL is unreachable (offline dev, CDN down).
 
 export const TRACKED_PROTOCOLS = [
   {
@@ -17,6 +23,7 @@ export const TRACKED_PROTOCOLS = [
     activeCategory: true,
     glyph: "M",
     accent: "#5eead4",
+    logo: "https://icons.llamao.fi/icons/protocols/merchant-moe",
   },
   {
     slug: "agni-finance",
@@ -26,6 +33,7 @@ export const TRACKED_PROTOCOLS = [
     activeCategory: true,
     glyph: "A",
     accent: "#7dd3fc",
+    logo: "https://icons.llamao.fi/icons/protocols/agni-finance",
   },
   {
     slug: "fluxion-network",
@@ -35,6 +43,7 @@ export const TRACKED_PROTOCOLS = [
     activeCategory: true,
     glyph: "F",
     accent: "#c9a4ff",
+    logo: "https://icons.llamao.fi/icons/protocols/fluxion-network",
   },
   {
     slug: "init-capital",
@@ -44,6 +53,7 @@ export const TRACKED_PROTOCOLS = [
     activeCategory: true,
     glyph: "I",
     accent: "#ffb454",
+    logo: "https://icons.llamao.fi/icons/protocols/init-capital",
   },
   {
     slug: "lendle-pooled-markets",
@@ -53,6 +63,7 @@ export const TRACKED_PROTOCOLS = [
     activeCategory: true,
     glyph: "L",
     accent: "#b4f42a",
+    logo: "https://icons.llamao.fi/icons/protocols/lendle-pooled-markets",
   },
   {
     slug: "mantle-index-four-fund",
@@ -62,5 +73,6 @@ export const TRACKED_PROTOCOLS = [
     activeCategory: false,
     glyph: "X",
     accent: "#ff9e9e",
+    logo: "https://icons.llamao.fi/icons/protocols/mantle-index-four-fund",
   },
 ];

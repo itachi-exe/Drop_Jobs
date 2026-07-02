@@ -1,15 +1,5 @@
 import { formatUsd, formatPct } from "../lib/format";
-
-function Logo({ glyph, accent }) {
-  return (
-    <span
-      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-mono text-[13px] font-semibold"
-      style={{ backgroundColor: `${accent}22`, color: accent }}
-    >
-      {glyph}
-    </span>
-  );
-}
+import ProtocolLogo from "./ProtocolLogo";
 
 export default function ProtocolList({ protocols, selectedId, onSelect }) {
   return (
@@ -24,7 +14,13 @@ export default function ProtocolList({ protocols, selectedId, onSelect }) {
                 isSelected ? "border-hairline-strong bg-ink-raised" : "border-transparent hover:bg-ink-raised/60"
               }`}
             >
-              <Logo glyph={protocol.glyph} accent={protocol.accent} />
+              <ProtocolLogo
+                src={protocol.logo}
+                name={protocol.name}
+                glyph={protocol.glyph}
+                accent={protocol.accent}
+                size={32}
+              />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[14px] font-medium text-paper">{protocol.name}</div>
                 <div className="truncate font-mono text-[11px] text-paper-faint">{protocol.category}</div>

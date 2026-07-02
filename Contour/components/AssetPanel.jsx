@@ -1,4 +1,5 @@
 import ProtocolList from "./ProtocolList";
+import ProtocolLogo from "./ProtocolLogo";
 import TrendChart from "./TrendChart";
 import AgentBrief from "./AgentBrief";
 import { formatUsd, formatSignedUsd, formatPct } from "../lib/format";
@@ -26,12 +27,13 @@ export default function AssetPanel({ protocols, selectedId, onSelect, onBack, br
         <div className="min-w-0 space-y-8">
           <div className="flex items-start justify-between">
             <div className="flex items-center gap-4">
-              <span
-                className="flex h-12 w-12 items-center justify-center rounded-full font-mono text-lg font-semibold"
-                style={{ backgroundColor: `${protocol.accent}22`, color: protocol.accent }}
-              >
-                {protocol.glyph}
-              </span>
+              <ProtocolLogo
+                src={protocol.logo}
+                name={protocol.name}
+                glyph={protocol.glyph}
+                accent={protocol.accent}
+                size={48}
+              />
               <div>
                 <h2 className="text-2xl font-semibold tracking-tight text-paper">{protocol.name}</h2>
                 <div className="font-mono text-[13px] text-paper-faint">

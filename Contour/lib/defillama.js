@@ -22,10 +22,13 @@ export async function getChainTvlHistory() {
 export async function getProtocolMantleHistory(slug) {
   const data = await getJson(`${BASE}/protocol/${slug}`);
   const series = data?.chainTvls?.Mantle?.tvl ?? [];
-  return series.map((point) => ({
-    date: point.date,
-    tvl: point.totalLiquidityUSD,
-  }));
+  return {
+    logo: data?.logo ?? null,
+    history: series.map((point) => ({
+      date: point.date,
+      tvl: point.totalLiquidityUSD,
+    })),
+  };
 }
 
 // Find the closest data point to `targetUnix` in an ascending {date,tvl}[] series.
