@@ -7,14 +7,7 @@ export default function NavBar({ onNavigate, onOpenDashboard }) {
             onClick={() => onNavigate("top")}
             className="flex items-center gap-2 text-[15px] font-semibold tracking-tight text-paper"
           >
-            <span className="flex h-6 w-6 items-center justify-center rounded-[6px] bg-paper text-ink">
-              <svg width="12" height="12" viewBox="0 0 48 48" fill="none">
-                <circle cx="12" cy="24" r="5" fill="currentColor" />
-                <circle cx="36" cy="12" r="5" fill="currentColor" />
-                <circle cx="36" cy="36" r="5" fill="currentColor" />
-                <path d="M15 22.5L33 13.5M15 25.5L33 34.5" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-              </svg>
-            </span>
+            <img src="/conduit-logo.png" alt="" width={24} height={24} className="h-6 w-6 rounded-[6px]" />
             Conduit
           </button>
           <span className="flex items-center gap-1.5 rounded-full border border-hairline-strong px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider text-paper-dim">
