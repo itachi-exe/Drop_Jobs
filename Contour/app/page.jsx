@@ -224,13 +224,13 @@ export default function Page() {
                       }) + " · 7d"
                 }
                 deltaPositive={!dataLoading && snapshot.ecosystem.totalTvl >= snapshot.ecosystem.tvl7dAgo}
-                onClick={() => signalData?.topSignal && openAsset(signalData.topSignal.slug)}
+                onClick={dataLoading ? undefined : () => openAsset(signalData.topSignal.slug)}
                 loading={dataLoading}
               />
               <MetricCard
                 label="Composability (tracked protocols)"
                 value={dataLoading ? null : `${signalData.composability.activePct}% active`}
-                onClick={() => signalData?.topSignal && openAsset(signalData.topSignal.slug)}
+                onClick={dataLoading ? undefined : () => openAsset(signalData.topSignal.slug)}
                 loading={dataLoading}
               >
                 {!dataLoading && (
@@ -242,7 +242,7 @@ export default function Page() {
                 value={dataLoading ? null : formatSignedUsd(signalData.netFlow.value)}
                 delta={dataLoading ? null : signalData.netFlow.direction === "in" ? "↗ inflow" : "↘ outflow"}
                 deltaPositive={!dataLoading && signalData.netFlow.direction === "in"}
-                onClick={() => signalData?.topSignal && openAsset(signalData.topSignal.slug)}
+                onClick={dataLoading ? undefined : () => openAsset(signalData.topSignal.slug)}
                 loading={dataLoading}
               />
             </div>
