@@ -15,14 +15,9 @@ npm run dev
 Open `http://localhost:3000`. The dashboard renders real Mantle data on
 first load with zero configuration — no API key required for that part.
 
-To also see live agent briefs (not the honest "agent unavailable" state):
-
-```bash
-cp .env.example .env.local
-# put a real key from https://console.anthropic.com/settings/keys into
-# ANTHROPIC_API_KEY
-npm run dev
-```
+To also see live agent output (not the honest "agent unavailable" state),
+copy `.env.example` to `.env.local` and fill in real keys — see that file
+for which key powers what and why they're split across two providers.
 
 ## Architecture
 
@@ -56,14 +51,24 @@ Four layers, in `lib/` + `app/api/`:
    actively deployed, RWA counts as passively held) and net 7d capital flow
    across the tracked set.
 
-3. **Agent layer** (`lib/agent.js`, `app/api/brief/route.js`) — takes the
-   live ranked signals and calls the Anthropic API (`claude-sonnet-4-5`) at
-   request time to write the brief. Three brief types: ecosystem summary,
+3. **Agent layer** (`lib/agent.js`, `lib/deepseek.js`,
+   `app/api/brief/route.js`) — takes the live ranked signals and calls
+   **DeepSeek** (`deepseek-v4-flash`, non-thinking mode — see `lib/deepseek.js`)
+   at request time to write the brief. Three brief types: ecosystem summary,
    single-sentence signal interpretation, and a 3-section per-asset brief
    (what's happening / why it matters / what to watch). If
-   `ANTHROPIC_API_KEY` is missing or the call fails, the API returns a
-   real error and the UI shows it honestly (`⚠ Agent call failed: ...`) —
-   it never substitutes fake copy.
+   `DEEPSEEK_API_KEY` is missing or the call fails, the API returns a real
+   error and the UI shows it honestly (`⚠ Agent call failed: ...`) — it
+   never substitutes fake copy.
+
+   **Why DeepSeek here and Claude for chat:** briefs are high-frequency
+   (every dashboard load, every asset click) and low-complexity — no tools,
+   just "turn these real numbers into a sentence." DeepSeek V4 Flash prices
+   at $0.14/M input, $0.28/M output vs. Claude Sonnet's $3/$15 — roughly
+   20x cheaper for a job that doesn't need Claude's tool-calling. The
+   research chat (below) genuinely needs that, so it stays on Claude. Model
+   names `deepseek-chat`/`deepseek-reasoner` are legacy aliases being
+   deprecated 2026-07-24 — this uses the real current model name directly.
 
    **On Mantle AI Agent Skills:** the brief mentions this as a named
    integration. We looked for a public SDK/API for a research-brief-writing
@@ -137,4 +142,5 @@ Default path is always live.
 
 ## Stack
 
-Next.js 16 (App Router) + Tailwind v4 + Recharts + viem + `@anthropic-ai/sdk`.
+Next.js 16 (App Router) + Tailwind v4 + Recharts + viem + `@anthropic-ai/sdk`
+(chat) + DeepSeek REST API (briefs, plain `fetch`, no SDK dependency).

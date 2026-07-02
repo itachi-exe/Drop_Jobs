@@ -3,10 +3,14 @@ import { getSnapshot } from "./snapshot";
 import { rankSignals, computeComposability, computeNetFlow7d } from "./signals";
 import { getChainHeartbeat } from "./mantle";
 import { searchMantleProtocols, getProtocolDetail } from "./defillama";
+import { callDeepSeek } from "./deepseek";
 
 // Interpretation layer. Every brief below is generated at runtime by a real
 // LLM call against the live ranked signals — nothing here is a pre-written
-// string.
+// string. Briefs run on DeepSeek (cheap, high-frequency, no tool use
+// needed — see lib/deepseek.js); the research chat further down runs on
+// Claude, which is the one that actually needs real tool-calling and
+// Anthropic's hosted web_search.
 //
 // Mantle AI Agent Skills: searched for a public SDK/API to wire in directly
 // (per the brief's bonus-points integration) and found no publicly
@@ -27,18 +31,7 @@ function getClient() {
 }
 
 async function callAgentSkill({ system, prompt }) {
-  const client = getClient();
-  if (!client) {
-    throw Object.assign(new Error("ANTHROPIC_API_KEY not configured"), { code: "NO_LLM_KEY" });
-  }
-  const message = await client.messages.create({
-    model: MODEL,
-    max_tokens: 500,
-    system,
-    messages: [{ role: "user", content: prompt }],
-  });
-  const text = message.content.find((block) => block.type === "text")?.text ?? "";
-  return text.trim();
+  return callDeepSeek({ system, prompt });
 }
 
 const ANALYST_SYSTEM_PROMPT = `You are Conduit, an onchain research agent for the Mantle network. You write like a sharp analyst: plain English, specific numbers, no hedging filler, no "as an AI" disclaimers. You are given real, live-computed data (chain TVL, protocol TVL deltas, a composability methodology, a signal ranking) and must interpret it, not restate it. Never invent numbers that aren't in the provided data.`;
@@ -94,7 +87,10 @@ WHAT_TO_WATCH: <one sentence, a concrete, falsifiable thing to check next week>`
   };
 }
 
-export function isAgentConfigured() {
+// Claude-specific — gates the research chat (/api/chat), which is the
+// piece that actually needs tool-calling + web_search. Brief generation
+// runs on DeepSeek; see isDeepSeekConfigured in lib/deepseek.js for that.
+export function isClaudeConfigured() {
   return Boolean(process.env.ANTHROPIC_API_KEY);
 }
 
@@ -279,7 +275,8 @@ export function createChatStream({ system, messages, tools = CHAT_TOOLS }) {
 
 // Anthropic SDK errors carry a `.status` and a parsed `.error.error` body;
 // surface a clean, honest one-liner instead of the raw JSON blob.
-export function formatAgentError(err) {
+// Claude-specific error formatting, for the research chat.
+export function formatClaudeError(err) {
   const reason = err?.error?.error?.message ?? err?.message ?? String(err);
   if (err?.status === 401 || /invalid x-api-key|authentication/i.test(reason)) {
     return "Agent call failed: invalid or missing ANTHROPIC_API_KEY.";

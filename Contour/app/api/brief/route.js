@@ -1,18 +1,13 @@
 import { NextResponse } from "next/server";
 import { getSnapshot } from "@/lib/snapshot";
 import { rankSignals, computeComposability, computeNetFlow7d } from "@/lib/signals";
-import {
-  generateEcosystemBrief,
-  generateSignalBrief,
-  generateAssetBrief,
-  isAgentConfigured,
-  formatAgentError,
-} from "@/lib/agent";
+import { generateEcosystemBrief, generateSignalBrief, generateAssetBrief } from "@/lib/agent";
+import { isDeepSeekConfigured, formatDeepSeekError } from "@/lib/deepseek";
 
 export async function POST(request) {
-  if (!isAgentConfigured()) {
+  if (!isDeepSeekConfigured()) {
     return NextResponse.json(
-      { error: "agent_not_configured", message: "ANTHROPIC_API_KEY is not set — the agent layer is wired but has no credentials." },
+      { error: "agent_not_configured", message: "DEEPSEEK_API_KEY is not set — the brief engine is wired but has no credentials." },
       { status: 503 }
     );
   }
@@ -59,7 +54,7 @@ export async function POST(request) {
     return NextResponse.json({ error: "bad_request", message: "type must be ecosystem | signal | asset" }, { status: 400 });
   } catch (err) {
     return NextResponse.json(
-      { error: "agent_call_failed", message: formatAgentError(err) },
+      { error: "agent_call_failed", message: formatDeepSeekError(err) },
       { status: 502 }
     );
   }

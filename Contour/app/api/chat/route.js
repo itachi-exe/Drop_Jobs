@@ -5,8 +5,8 @@ import {
   pickResearchLabel,
   createChatStream,
   runTool,
-  isAgentConfigured,
-  formatAgentError,
+  isClaudeConfigured,
+  formatClaudeError,
 } from "@/lib/agent";
 
 const MAX_HISTORY = 12;
@@ -45,7 +45,7 @@ function collectSourcesFromToolResult(name, result, sources) {
 }
 
 export async function POST(request) {
-  if (!isAgentConfigured()) {
+  if (!isClaudeConfigured()) {
     return jsonError(503, "agent_not_configured", "ANTHROPIC_API_KEY is not set — the chat agent has no credentials.");
   }
 
@@ -129,7 +129,7 @@ export async function POST(request) {
 
         controller.close();
       } catch (err) {
-        enqueue(`\n\n⚠ ${formatAgentError(err)}`);
+        enqueue(`\n\n⚠ ${formatClaudeError(err)}`);
         controller.close();
       }
     },
