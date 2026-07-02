@@ -15,11 +15,11 @@ export default function ProtocolList({ protocols, selectedId, onSelect }) {
   return (
     <ul className="flex flex-col gap-1">
       {protocols.map((protocol) => {
-        const isSelected = protocol.id === selectedId;
+        const isSelected = protocol.slug === selectedId;
         return (
-          <li key={protocol.id}>
+          <li key={protocol.slug}>
             <button
-              onClick={() => onSelect(protocol.id)}
+              onClick={() => onSelect(protocol.slug)}
               className={`flex w-full items-center gap-3 rounded-xl border px-3 py-3 text-left transition-colors ${
                 isSelected ? "border-hairline-strong bg-ink-raised" : "border-transparent hover:bg-ink-raised/60"
               }`}
@@ -32,9 +32,9 @@ export default function ProtocolList({ protocols, selectedId, onSelect }) {
               <div className="text-right">
                 <div className="font-mono text-[13px] text-paper">{formatUsd(protocol.tvl)}</div>
                 <div
-                  className={`font-mono text-[11px] ${protocol.tvlDelta7d >= 0 ? "text-signal" : "text-danger"}`}
+                  className={`font-mono text-[11px] ${protocol.pctChange7d >= 0 ? "text-signal" : "text-danger"}`}
                 >
-                  {formatPct(protocol.tvlDelta7d, { signed: true })}
+                  {formatPct(protocol.pctChange7d, { signed: true })}
                 </div>
               </div>
             </button>

@@ -1,6 +1,6 @@
 import { PieChart, Pie, Cell } from "recharts";
 
-function Donut({ active, idle, size }) {
+export default function CompositionRatio({ active, idle, size = 72 }) {
   const data = [
     { name: "Active", value: active },
     { name: "Idle", value: idle },
@@ -27,23 +27,4 @@ function Donut({ active, idle, size }) {
       </div>
     </div>
   );
-}
-
-function Bar({ active, idle }) {
-  return (
-    <div>
-      <div className="flex h-3 w-full overflow-hidden rounded-full bg-hairline">
-        <div className="h-full bg-signal" style={{ width: `${active}%` }} />
-      </div>
-      <div className="mt-2 flex justify-between font-mono text-[12px] text-paper-faint">
-        <span className="text-signal">{active}% active</span>
-        <span>{idle}% idle</span>
-      </div>
-    </div>
-  );
-}
-
-export default function CompositionRatio({ active, idle, size = 72, variant = "donut" }) {
-  if (variant === "bar") return <Bar active={active} idle={idle} />;
-  return <Donut active={active} idle={idle} size={size} />;
 }

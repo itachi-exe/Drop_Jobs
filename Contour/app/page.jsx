@@ -1,0 +1,332 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import NavBar from "@/components/NavBar";
+import Hero from "@/components/Hero";
+import MetricCard from "@/components/MetricCard";
+import CompositionRatio from "@/components/CompositionRatio";
+import AgentBrief from "@/components/AgentBrief";
+import SignalCard from "@/components/SignalCard";
+import AssetPanel from "@/components/AssetPanel";
+import StatsRow from "@/components/StatsRow";
+import Footer from "@/components/Footer";
+import { formatUsd, formatSignedUsd, formatPct } from "@/lib/format";
+
+const HOW_IT_WORKS_STEPS = [
+  {
+    step: "01",
+    title: "Ingest",
+    text: "A Next.js API route reads live Mantle mainnet via RPC (viem) and pulls real per-chain TVL history from DefiLlama for a set of near-native Mantle protocols.",
+  },
+  {
+    step: "02",
+    title: "Interpret",
+    text: "A signal-ranking function diffs current vs. 7-day-ago TVL for each protocol and scores it by magnitude × how unusual the move is against that protocol's own volatility.",
+  },
+  {
+    step: "03",
+    title: "Brief",
+    text: "The top-ranked signals are handed to an LLM at request time, which writes the interpretation live — nothing below is a pre-written string.",
+  },
+];
+
+function formatTimestamp(ms) {
+  if (!ms) return null;
+  const d = new Date(ms);
+  return `${d.toISOString().slice(0, 10)} · ${d.toISOString().slice(11, 16)} UTC`;
+}
+
+async function postBrief(payload) {
+  const res = await fetch("/api/brief", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const json = await res.json();
+  if (!res.ok) {
+    throw new Error(json.message || "Agent brief unavailable.");
+  }
+  return json;
+}
+
+export default function Page() {
+  const [view, setView] = useState("landing");
+  const [snapshot, setSnapshot] = useState(null);
+  const [signalData, setSignalData] = useState(null);
+  const [snapshotError, setSnapshotError] = useState(null);
+  const [selectedSlug, setSelectedSlug] = useState(null);
+  const [pendingScroll, setPendingScroll] = useState(null);
+
+  const [ecosystemBrief, setEcosystemBrief] = useState({ status: "idle", text: null, error: null });
+  const [signalBrief, setSignalBrief] = useState({ status: "idle", text: null, error: null });
+  const [assetBriefs, setAssetBriefs] = useState({});
+
+  const sectionRefs = useRef({});
+
+  // Live data layer: real Mantle RPC + DefiLlama, no hardcoded numbers.
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      try {
+        const [snapRes, sigRes] = await Promise.all([fetch("/api/snapshot"), fetch("/api/signal")]);
+        const [snap, sig] = await Promise.all([snapRes.json(), sigRes.json()]);
+        if (cancelled) return;
+        setSnapshot(snap);
+        setSignalData(sig);
+        setSelectedSlug((current) => current ?? sig.topSignal?.slug ?? null);
+      } catch (err) {
+        if (!cancelled) setSnapshotError(String(err?.message ?? err));
+      }
+    }
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Agent layer: real LLM calls, fired once live data is in.
+  useEffect(() => {
+    if (!snapshot || !signalData || ecosystemBrief.status !== "idle") return;
+    setEcosystemBrief({ status: "loading", text: null, error: null });
+    postBrief({ type: "ecosystem" })
+      .then((res) => setEcosystemBrief({ status: "ready", text: res.text, error: null }))
+      .catch((err) => setEcosystemBrief({ status: "error", text: null, error: err.message }));
+  }, [snapshot, signalData, ecosystemBrief.status]);
+
+  useEffect(() => {
+    if (!signalData?.topSignal || signalBrief.status !== "idle") return;
+    setSignalBrief({ status: "loading", text: null, error: null });
+    postBrief({ type: "signal" })
+      .then((res) => setSignalBrief({ status: "ready", text: res.text, error: null }))
+      .catch((err) => setSignalBrief({ status: "error", text: null, error: err.message }));
+  }, [signalData, signalBrief.status]);
+
+  useEffect(() => {
+    if (view !== "asset" || !selectedSlug) return;
+    if (assetBriefs[selectedSlug]) return;
+    setAssetBriefs((prev) => ({ ...prev, [selectedSlug]: { status: "loading", sections: null, error: null } }));
+    postBrief({ type: "asset", slug: selectedSlug })
+      .then((res) =>
+        setAssetBriefs((prev) => ({ ...prev, [selectedSlug]: { status: "ready", sections: res.sections, error: null } }))
+      )
+      .catch((err) =>
+        setAssetBriefs((prev) => ({ ...prev, [selectedSlug]: { status: "error", sections: null, error: err.message } }))
+      );
+  }, [view, selectedSlug, assetBriefs]);
+
+  useEffect(() => {
+    if (view !== "landing" || !pendingScroll) return;
+    const target = sectionRefs.current[pendingScroll];
+    if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+    setPendingScroll(null);
+  }, [view, pendingScroll]);
+
+  const mergedProtocols = useMemo(() => {
+    if (!snapshot || !signalData) return [];
+    return snapshot.protocols.map((protocol) => ({
+      ...protocol,
+      ...(signalData.signals.find((s) => s.slug === protocol.slug) ?? {}),
+    }));
+  }, [snapshot, signalData]);
+
+  function openAsset(slug) {
+    setSelectedSlug(slug);
+    setView("asset");
+    window.scrollTo({ top: 0 });
+  }
+
+  function backToDashboard() {
+    setView("landing");
+    setPendingScroll("ecosystem");
+  }
+
+  function navigate(target) {
+    if (target === "top") {
+      setView("landing");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    if (view === "asset") setView("landing");
+    setPendingScroll(target);
+  }
+
+  const dataLoading = !snapshot || !signalData;
+  const heroLines = dataLoading
+    ? []
+    : [
+        `> connected to Mantle mainnet — block #${snapshot.heartbeat?.blockNumber ?? "…"}`,
+        `> tracked TVL: ${formatUsd(snapshot.ecosystem.totalTvl)} (${formatPct(
+          (snapshot.ecosystem.totalTvl - snapshot.ecosystem.tvl7dAgo) / snapshot.ecosystem.tvl7dAgo,
+          { signed: true }
+        )} 7d)`,
+        `> composability: ${signalData.composability.activePct}% active / ${signalData.composability.idlePct}% idle`,
+        `> top signal: ${signalData.topSignal?.name} ${formatPct(signalData.topSignal?.pctChange7d ?? 0, { signed: true })} (7d)`,
+      ];
+
+  return (
+    <div id="top">
+      <NavBar onNavigate={navigate} onOpenDashboard={() => navigate("ecosystem")} />
+
+      {snapshotError && (
+        <div className="border-b border-danger/30 bg-danger/10 px-8 py-3 text-center font-mono text-[12px] text-danger">
+          Live data fetch failed: {snapshotError}
+        </div>
+      )}
+      {snapshot?.source === "fallback" && (
+        <div className="border-b border-hairline-strong bg-ink-raised px-8 py-3 text-center font-mono text-[12px] text-paper-faint">
+          ⚠ Live sources unreachable — showing clearly-labeled fallback data, not live Mantle data.
+        </div>
+      )}
+      {snapshot?.source === "stale" && (
+        <div className="border-b border-hairline-strong bg-ink-raised px-8 py-3 text-center font-mono text-[12px] text-paper-faint">
+          ⚠ Live refresh failed — showing the last known-good snapshot.
+        </div>
+      )}
+
+      {view === "landing" && (
+        <main>
+          <Hero
+            onOpenDashboard={() => navigate("ecosystem")}
+            onHowItWorks={() => navigate("how-it-works")}
+            brief={{
+              label: "Agent Brief · Live",
+              timestamp: formatTimestamp(snapshot?.generatedAt),
+              lines: dataLoading ? null : heroLines,
+              conclusion: ecosystemBrief.status === "ready" ? ecosystemBrief.text : ecosystemBrief.error,
+              conclusionStatus: ecosystemBrief.status,
+              loading: dataLoading,
+            }}
+          />
+
+          <section
+            id="ecosystem"
+            ref={(el) => (sectionRefs.current.ecosystem = el)}
+            className="mx-auto max-w-6xl px-8 py-20"
+          >
+            <div className="mb-8 flex items-end justify-between">
+              <div>
+                <span className="font-mono text-[11px] uppercase tracking-wider text-paper-faint">
+                  Ecosystem Snapshot · live
+                </span>
+                <h2 className="mt-2 text-3xl font-semibold tracking-tight text-paper">Mantle, right now</h2>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-4">
+              <MetricCard
+                label="Total Mantle TVL"
+                value={dataLoading ? null : formatUsd(snapshot.ecosystem.totalTvl)}
+                delta={
+                  dataLoading
+                    ? null
+                    : formatPct((snapshot.ecosystem.totalTvl - snapshot.ecosystem.tvl7dAgo) / snapshot.ecosystem.tvl7dAgo, {
+                        signed: true,
+                      }) + " · 7d"
+                }
+                deltaPositive={!dataLoading && snapshot.ecosystem.totalTvl >= snapshot.ecosystem.tvl7dAgo}
+                onClick={() => signalData?.topSignal && openAsset(signalData.topSignal.slug)}
+                loading={dataLoading}
+              />
+              <MetricCard
+                label="Composability (tracked protocols)"
+                value={dataLoading ? null : `${signalData.composability.activePct}% active`}
+                onClick={() => signalData?.topSignal && openAsset(signalData.topSignal.slug)}
+                loading={dataLoading}
+              >
+                {!dataLoading && (
+                  <CompositionRatio active={signalData.composability.activePct} idle={signalData.composability.idlePct} />
+                )}
+              </MetricCard>
+              <MetricCard
+                label="Net Capital Flow (7d)"
+                value={dataLoading ? null : formatSignedUsd(signalData.netFlow.value)}
+                delta={dataLoading ? null : signalData.netFlow.direction === "in" ? "↗ inflow" : "↘ outflow"}
+                deltaPositive={!dataLoading && signalData.netFlow.direction === "in"}
+                onClick={() => signalData?.topSignal && openAsset(signalData.topSignal.slug)}
+                loading={dataLoading}
+              />
+            </div>
+
+            <div className="mt-4">
+              <AgentBrief
+                timestamp={formatTimestamp(snapshot?.generatedAt)}
+                text={ecosystemBrief.status === "ready" ? ecosystemBrief.text : null}
+                loading={dataLoading || ecosystemBrief.status === "loading"}
+                error={ecosystemBrief.status === "error" ? ecosystemBrief.error : null}
+                badge="Generated live"
+              />
+            </div>
+          </section>
+
+          <section className="mx-auto max-w-6xl px-8 pb-20">
+            {dataLoading ? (
+              <SignalCard loading />
+            ) : (
+              <SignalCard
+                signal={signalData.topSignal}
+                interpretation={signalBrief.status === "ready" ? signalBrief.text : signalBrief.error}
+                interpretationStatus={signalBrief.status}
+                onView={() => openAsset(signalData.topSignal.slug)}
+              />
+            )}
+          </section>
+
+          <section
+            id="how-it-works"
+            ref={(el) => (sectionRefs.current["how-it-works"] = el)}
+            className="border-t border-hairline"
+          >
+            <div className="mx-auto max-w-6xl px-8 py-20">
+              <span className="font-mono text-[11px] uppercase tracking-wider text-paper-faint">How it works</span>
+              <h2 className="mt-2 max-w-xl text-3xl font-semibold tracking-tight text-paper">
+                From raw chain data to a written brief, for real.
+              </h2>
+
+              <div className="mt-12 grid grid-cols-3 gap-8">
+                {HOW_IT_WORKS_STEPS.map((item) => (
+                  <div key={item.step}>
+                    <div className="font-mono text-[13px] text-signal">{item.step}</div>
+                    <h3 className="mt-3 text-lg font-semibold text-paper">{item.title}</h3>
+                    <p className="mt-2 text-[14px] leading-relaxed text-paper-dim">{item.text}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          <StatsRow
+            stats={
+              dataLoading
+                ? [
+                    { value: "…", label: "near-native Mantle protocols tracked" },
+                    { value: "…", label: "Mantle TVL surfaced live" },
+                    { value: "…", label: "latest Mantle block read" },
+                  ]
+                : [
+                    { value: String(mergedProtocols.length), label: "near-native Mantle protocols tracked" },
+                    { value: formatUsd(snapshot.ecosystem.totalTvl), label: "Mantle TVL surfaced live" },
+                    { value: `#${snapshot.heartbeat?.blockNumber ?? "—"}`, label: "latest Mantle block read" },
+                  ]
+            }
+          />
+        </main>
+      )}
+
+      {view === "asset" && !dataLoading && (
+        <main>
+          <AssetPanel
+            protocols={mergedProtocols}
+            selectedId={selectedSlug}
+            onSelect={setSelectedSlug}
+            onBack={backToDashboard}
+            brief={assetBriefs[selectedSlug] ?? { status: "loading" }}
+          />
+        </main>
+      )}
+
+      <div ref={(el) => (sectionRefs.current.footer = el)}>
+        <Footer />
+      </div>
+    </div>
+  );
+}

@@ -1,5 +1,8 @@
+"use client";
+
 import { useState, useMemo } from "react";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
+import { formatUsd } from "../lib/format";
 
 const RANGES = [
   { id: "7d", label: "7D", days: 7 },
@@ -7,12 +10,16 @@ const RANGES = [
   { id: "all", label: "ALL", days: 90 },
 ];
 
+function formatDate(unixSeconds) {
+  return new Date(unixSeconds * 1000).toISOString().slice(0, 10);
+}
+
 function TrendTooltip({ active, payload, label }) {
   if (!active || !payload?.length) return null;
   return (
     <div className="rounded-lg border border-hairline-strong bg-ink-raised px-3 py-2 font-mono text-[12px]">
-      <div className="text-paper-faint">{label}</div>
-      <div className="mt-1 text-signal">{payload[0].value}% active</div>
+      <div className="text-paper-faint">{formatDate(label)}</div>
+      <div className="mt-1 text-signal">{formatUsd(payload[0].value)} TVL</div>
     </div>
   );
 }
@@ -21,12 +28,16 @@ export default function TrendChart({ data, accent = "var(--color-signal)" }) {
   const [range, setRange] = useState("30d");
   const activeRange = RANGES.find((r) => r.id === range);
   const sliced = useMemo(() => data.slice(-activeRange.days), [data, activeRange]);
+  const values = sliced.map((p) => p.tvl);
+  const yMin = Math.min(...values);
+  const yMax = Math.max(...values);
+  const pad = (yMax - yMin) * 0.1 || yMax * 0.1 || 1;
 
   return (
     <div>
       <div className="mb-4 flex items-center justify-between">
         <span className="font-mono text-[11px] uppercase tracking-wider text-paper-faint">
-          Composability trend · active %
+          Mantle TVL trend · live DefiLlama data
         </span>
         <div className="flex items-center gap-1 rounded-full border border-hairline p-1">
           {RANGES.map((r) => (
@@ -45,24 +56,26 @@ export default function TrendChart({ data, accent = "var(--color-signal)" }) {
 
       <div className="h-56 w-full">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={sliced} margin={{ top: 4, right: 8, left: -12, bottom: 0 }}>
+          <LineChart data={sliced} margin={{ top: 4, right: 8, left: 4, bottom: 0 }}>
             <CartesianGrid stroke="rgba(245,245,240,0.06)" vertical={false} />
             <XAxis
               dataKey="date"
+              tickFormatter={formatDate}
               tick={{ fill: "rgba(245,245,240,0.4)", fontSize: 11, fontFamily: "IBM Plex Mono" }}
               tickLine={false}
               axisLine={{ stroke: "rgba(245,245,240,0.1)" }}
               minTickGap={40}
             />
             <YAxis
-              domain={[0, 100]}
+              domain={[yMin - pad, yMax + pad]}
+              tickFormatter={(v) => formatUsd(v)}
               tick={{ fill: "rgba(245,245,240,0.4)", fontSize: 11, fontFamily: "IBM Plex Mono" }}
               tickLine={false}
               axisLine={false}
-              width={36}
+              width={56}
             />
             <Tooltip content={<TrendTooltip />} />
-            <Line type="monotone" dataKey="active" stroke={accent} strokeWidth={2} dot={false} isAnimationActive={false} />
+            <Line type="monotone" dataKey="tvl" stroke={accent} strokeWidth={2} dot={false} isAnimationActive={false} />
           </LineChart>
         </ResponsiveContainer>
       </div>

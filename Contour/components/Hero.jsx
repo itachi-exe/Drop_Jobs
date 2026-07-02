@@ -36,7 +36,14 @@ export default function Hero({ onOpenDashboard, onHowItWorks, brief }) {
           </div>
         </div>
 
-        <AgentBrief label={brief.label} timestamp={brief.timestamp} lines={brief.lines} conclusion={brief.conclusion} />
+        <AgentBrief
+          label={brief.label}
+          timestamp={brief.timestamp}
+          lines={brief.lines}
+          conclusion={brief.conclusion}
+          conclusionStatus={brief.conclusionStatus}
+          loading={brief.loading}
+        />
       </div>
     </section>
   );

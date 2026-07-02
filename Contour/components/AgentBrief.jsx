@@ -1,4 +1,16 @@
-export default function AgentBrief({ label = "Agent Brief", timestamp, text, lines, conclusion, sections, badge, loading }) {
+export default function AgentBrief({
+  label = "Agent Brief",
+  timestamp,
+  text,
+  lines,
+  conclusion,
+  conclusionStatus,
+  sections,
+  badge,
+  caption,
+  loading,
+  error,
+}) {
   return (
     <div className="rounded-2xl border border-hairline bg-panel p-6">
       <div className="flex items-center justify-between">
@@ -19,6 +31,8 @@ export default function AgentBrief({ label = "Agent Brief", timestamp, text, lin
           <div className="skeleton h-4 w-11/12 rounded" />
           <div className="skeleton h-4 w-4/5 rounded" />
         </div>
+      ) : error ? (
+        <p className="mt-4 max-w-3xl font-mono text-[13px] leading-relaxed text-paper-faint">⚠ {error}</p>
       ) : (
         <>
           {text && <p className="mt-4 max-w-3xl text-[15px] leading-relaxed text-paper-dim">{text}</p>}
@@ -31,7 +45,11 @@ export default function AgentBrief({ label = "Agent Brief", timestamp, text, lin
                   {line.slice(1)}
                 </div>
               ))}
-              {conclusion && <div className="mt-3 text-paper">{conclusion}</div>}
+              {conclusionStatus === "loading" && <div className="skeleton mt-3 h-4 w-4/5 rounded" />}
+              {conclusionStatus === "error" && (
+                <div className="mt-3 text-paper-faint">⚠ {conclusion}</div>
+              )}
+              {conclusionStatus === "ready" && <div className="mt-3 text-paper">{conclusion}</div>}
             </div>
           )}
 
@@ -46,6 +64,10 @@ export default function AgentBrief({ label = "Agent Brief", timestamp, text, lin
             </div>
           )}
         </>
+      )}
+
+      {caption && !loading && !error && (
+        <div className="mt-4 border-t border-hairline pt-3 font-mono text-[11px] text-paper-faint">{caption}</div>
       )}
     </div>
   );
