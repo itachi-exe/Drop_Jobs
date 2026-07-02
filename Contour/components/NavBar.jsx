@@ -1,4 +1,4 @@
-export default function NavBar({ onNavigate, onOpenDashboard }) {
+export default function NavBar({ onNavigate, onOpenDashboard, onOpenChat }) {
   return (
     <header className="sticky top-0 z-50 border-b border-hairline bg-ink/85 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-8">
@@ -23,6 +23,9 @@ export default function NavBar({ onNavigate, onOpenDashboard }) {
           <button onClick={() => onNavigate("ecosystem")} className="transition-colors hover:text-paper">
             Dashboard
           </button>
+          <button onClick={onOpenChat} className="transition-colors hover:text-paper">
+            Chat
+          </button>
           <button onClick={() => onNavigate("how-it-works")} className="transition-colors hover:text-paper">
             How it works
           </button>
@@ -31,12 +34,20 @@ export default function NavBar({ onNavigate, onOpenDashboard }) {
           </button>
         </nav>
 
-        <button
-          onClick={onOpenDashboard}
-          className="rounded-full bg-paper px-4 py-2 text-[13px] font-medium text-ink transition-opacity hover:opacity-85"
-        >
-          Open Dashboard
-        </button>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={onOpenDashboard}
+            className="rounded-full border border-hairline-strong px-4 py-2 text-[13px] font-medium text-paper transition-colors hover:border-paper"
+          >
+            Open Dashboard
+          </button>
+          <button
+            onClick={onOpenChat}
+            className="rounded-full bg-paper px-4 py-2 text-[13px] font-medium text-ink transition-opacity hover:opacity-85"
+          >
+            Open Chat
+          </button>
+        </div>
       </div>
     </header>
   );

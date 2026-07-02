@@ -1,6 +1,6 @@
 import AgentBrief from "./AgentBrief";
 
-export default function Hero({ onOpenDashboard, onHowItWorks, brief }) {
+export default function Hero({ onOpenDashboard, onHowItWorks, onOpenChat, brief }) {
   return (
     <section className="bg-noise relative overflow-hidden">
       <div className="mx-auto grid max-w-6xl grid-cols-[1.1fr_0.9fr] items-center gap-16 px-8 pb-28 pt-24">
@@ -36,14 +36,17 @@ export default function Hero({ onOpenDashboard, onHowItWorks, brief }) {
           </div>
         </div>
 
-        <AgentBrief
-          label={brief.label}
-          timestamp={brief.timestamp}
-          lines={brief.lines}
-          conclusion={brief.conclusion}
-          conclusionStatus={brief.conclusionStatus}
-          loading={brief.loading}
-        />
+        <button onClick={onOpenChat} className="group text-left transition-transform hover:-translate-y-0.5">
+          <AgentBrief
+            label={brief.label}
+            timestamp={brief.timestamp}
+            lines={brief.lines}
+            conclusion={brief.conclusion}
+            conclusionStatus={brief.conclusionStatus}
+            loading={brief.loading}
+            caption="Click to ask the agent your own question →"
+          />
+        </button>
       </div>
     </section>
   );

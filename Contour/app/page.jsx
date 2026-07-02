@@ -10,6 +10,7 @@ import SignalCard from "@/components/SignalCard";
 import AssetPanel from "@/components/AssetPanel";
 import StatsRow from "@/components/StatsRow";
 import Footer from "@/components/Footer";
+import ResearchChat from "@/components/ResearchChat";
 import { formatUsd, formatSignedUsd, formatPct } from "@/lib/format";
 
 const HOW_IT_WORKS_STEPS = [
@@ -135,6 +136,11 @@ export default function Page() {
     window.scrollTo({ top: 0 });
   }
 
+  function openChat() {
+    setView("chat");
+    window.scrollTo({ top: 0 });
+  }
+
   function backToDashboard() {
     setView("landing");
     setPendingScroll("ecosystem");
@@ -151,6 +157,19 @@ export default function Page() {
   }
 
   const dataLoading = !snapshot || !signalData;
+
+  const suggestedPrompts = useMemo(() => {
+    if (dataLoading) return [];
+    const top = signalData.topSignal;
+    const lending = mergedProtocols.find((p) => p.category === "Lending");
+    const dex = mergedProtocols.find((p) => p.category === "Dexs" && p.slug !== top.slug);
+    return [
+      `Why did ${top.name} move ${formatPct(top.pctChange7d, { signed: true })} this week?`,
+      `What does the ${signalData.composability.activePct}% composability ratio mean?`,
+      lending && dex ? `Compare ${lending.name} and ${dex.name}` : `Which tracked protocol should I watch next?`,
+    ];
+  }, [dataLoading, signalData, mergedProtocols]);
+
   const heroLines = dataLoading
     ? []
     : [
@@ -165,7 +184,7 @@ export default function Page() {
 
   return (
     <div id="top">
-      <NavBar onNavigate={navigate} onOpenDashboard={() => navigate("ecosystem")} />
+      <NavBar onNavigate={navigate} onOpenDashboard={() => navigate("ecosystem")} onOpenChat={openChat} />
 
       {snapshotError && (
         <div className="border-b border-danger/30 bg-danger/10 px-8 py-3 text-center font-mono text-[12px] text-danger">
@@ -188,6 +207,7 @@ export default function Page() {
           <Hero
             onOpenDashboard={() => navigate("ecosystem")}
             onHowItWorks={() => navigate("how-it-works")}
+            onOpenChat={openChat}
             brief={{
               label: "Agent Brief · Live",
               timestamp: formatTimestamp(snapshot?.generatedAt),
@@ -321,6 +341,12 @@ export default function Page() {
             onBack={backToDashboard}
             brief={assetBriefs[selectedSlug] ?? { status: "loading" }}
           />
+        </main>
+      )}
+
+      {view === "chat" && (
+        <main>
+          <ResearchChat onBack={backToDashboard} suggestedPrompts={suggestedPrompts} />
         </main>
       )}
 

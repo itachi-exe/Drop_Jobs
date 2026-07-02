@@ -94,6 +94,75 @@ export function isAgentConfigured() {
   return Boolean(process.env.ANTHROPIC_API_KEY);
 }
 
+// Deterministic label for a chat turn — matched against the real tracked
+// protocol registry rather than asked of the LLM, so it can't drift from
+// what the answer is actually grounded in and doesn't depend on the model
+// following a formatting instruction.
+export function pickResearchLabel(question, protocols) {
+  const q = (question ?? "").toLowerCase();
+  for (const protocol of protocols) {
+    if (q.includes(protocol.name.toLowerCase()) || q.includes(protocol.ticker.toLowerCase())) {
+      return protocol.name;
+    }
+  }
+  if (/\bsignal\b|top mover|biggest (change|move)|most significant/.test(q)) return "Signal";
+  if (/composab|active.*idle|idle.*active/.test(q)) return "Composability";
+  if (/\bflow\b|inflow|outflow|capital/.test(q)) return "Capital Flow";
+  if (/\btvl\b|ecosystem|total value|mantle overall/.test(q)) return "Ecosystem";
+  return "General Research";
+}
+
+// Formats the full live dataset into the system prompt so chat answers are
+// grounded in the same numbers the dashboard shows — not a fresh LLM guess.
+export function buildResearchContext({ ecosystem, protocols, signals, composability, netFlow }) {
+  const protocolLines = protocols
+    .map((protocol) => {
+      const signal = signals.find((s) => s.slug === protocol.slug);
+      return `- ${protocol.name} (${protocol.ticker}, ${protocol.category}): TVL $${(protocol.tvl / 1e6).toFixed(2)}M, 7d change ${
+        signal ? (signal.pctChange7d * 100).toFixed(1) : "?"
+      }%, ${protocol.activeCategory ? "actively-deployed" : "passive/held"} category, unusualness ${signal?.unusualness ?? "?"}x its typical weekly move`;
+    })
+    .join("\n");
+
+  const signalLines = signals
+    .map((s, i) => `${i + 1}. ${s.name}: ${(s.pctChange7d * 100).toFixed(1)}% (7d), significance score ${s.significance}`)
+    .join("\n");
+
+  return `LIVE MANTLE DATA (fetched this request from Mantle RPC + DefiLlama):
+
+Ecosystem:
+- Total Mantle chain TVL: $${(ecosystem.totalTvl / 1e6).toFixed(1)}M (7d ago: $${(ecosystem.tvl7dAgo / 1e6).toFixed(1)}M)
+- Composability across tracked protocols: ${composability.activePct}% active / ${composability.idlePct}% idle
+- Net capital flow (7d, tracked protocols): ${netFlow.direction === "in" ? "+" : "-"}$${(Math.abs(netFlow.value) / 1e6).toFixed(2)}M
+
+Tracked protocols — this is the ONLY set of Mantle protocols you have real data for:
+${protocolLines}
+
+Signal ranking (by magnitude × unusualness, highest first):
+${signalLines}`;
+}
+
+export function buildChatSystemPrompt(context) {
+  return `You are the Conduit research agent for Mantle, talking directly with a researcher in a chat interface. Answer using ONLY the live data block below — never invent numbers, protocols, or events not in it. If asked about something outside this tracked set (a Mantle protocol not listed, another chain, price predictions, financial or investment advice), say plainly that it's outside what Conduit currently tracks rather than guessing. Write like a sharp analyst: direct, specific, no filler, no "as an AI" disclaimers. Keep answers to 2-5 sentences unless the question genuinely needs more.
+
+${buildResearchContext(context)}`;
+}
+
+// Real streaming call — returns the Anthropic SDK's MessageStream so the
+// route handler can pipe `text` events straight into a Response stream.
+export function createChatStream({ system, messages }) {
+  const client = getClient();
+  if (!client) {
+    throw Object.assign(new Error("ANTHROPIC_API_KEY not configured"), { code: "NO_LLM_KEY" });
+  }
+  return client.messages.stream({
+    model: MODEL,
+    max_tokens: 700,
+    system,
+    messages,
+  });
+}
+
 // Anthropic SDK errors carry a `.status` and a parsed `.error.error` body;
 // surface a clean, honest one-liner instead of the raw JSON blob.
 export function formatAgentError(err) {

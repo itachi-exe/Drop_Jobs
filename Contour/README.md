@@ -79,6 +79,21 @@ Four layers, in `lib/` + `app/api/`:
    agent calls once live data is in. Loading state is skeleton shimmer, not
    spinners; errors are shown inline, not swallowed.
 
+**Chat** (`components/ResearchChat.jsx`, `app/api/chat/route.js`) — a
+freeform research chat on top of the same pipeline, reachable via "Open
+Chat" in the nav or the hero's live brief card. Every turn is answered by a
+real, token-streamed Anthropic call (`client.messages.stream()`, piped into
+a `ReadableStream` response) whose system prompt embeds the exact same live
+snapshot/signal data as the dashboard — the model is explicitly told to
+refuse rather than guess about protocols, chains, or predictions outside
+that tracked set. Each agent reply is tagged with a topic label (e.g.
+"Agni Finance", "Composability", "Signal") determined deterministically by
+matching the question against the real protocol registry — not asked of
+the LLM — so the label can't drift from what the answer is actually
+grounded in. Streaming errors (e.g. no/invalid API key) are appended into
+the stream as visible text and rendered as an inline error bubble; there is
+no fallback canned response.
+
 `mockData`-shaped fallback (`lib/fallbackData.js`) is used **only** if a
 live snapshot fetch fails and there's no stale cache to serve instead — the
 response is tagged `source: "fallback"` and the UI shows a visible banner.
@@ -92,6 +107,9 @@ Default path is always live.
   computed from the snapshot.
 - `POST /api/brief` — `{ type: "ecosystem" | "signal" | "asset", slug? }`
   → calls the LLM live, returns the generated text.
+- `POST /api/chat` — `{ messages: [{ role, content }, ...] }` → streams a
+  live LLM reply as plain text; response header `X-Research-Label` carries
+  the deterministic topic label for the turn.
 
 ## Stack
 
