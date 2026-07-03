@@ -2,8 +2,10 @@ import { getSnapshot } from "@/lib/snapshot";
 import { rankSignals, computeComposability, computeNetFlow7d } from "@/lib/signals";
 import { pickResearchLabel, runChatTurn, isClaudeConfigured } from "@/lib/agent";
 import { isDeepSeekConfigured } from "@/lib/deepseek";
+import { checkWalletLimit, recordWalletMessage } from "@/lib/rateLimit";
 
 const MAX_HISTORY = 12;
+const WALLET_RE = /^0x[a-fA-F0-9]{40}$/;
 
 function jsonError(status, error, message) {
   return new Response(JSON.stringify({ error, message }), {
@@ -24,10 +26,19 @@ export async function POST(request) {
     return jsonError(400, "bad_request", "Expected JSON body.");
   }
 
-  const { messages } = body ?? {};
+  const { messages, wallet } = body ?? {};
   if (!Array.isArray(messages) || messages.length === 0) {
     return jsonError(400, "bad_request", "messages[] is required.");
   }
+  if (typeof wallet !== "string" || !WALLET_RE.test(wallet)) {
+    return jsonError(401, "wallet_required", "Connect your wallet to chat.");
+  }
+
+  const { allowed } = checkWalletLimit(wallet);
+  if (!allowed) {
+    return jsonError(429, "rate_limited", "You've reached today's message limit. Try again tomorrow.");
+  }
+  const remaining = recordWalletMessage(wallet);
 
   const trimmed = messages.slice(-MAX_HISTORY).map((m) => ({ role: m.role, content: m.content }));
   const lastUserMessage = [...trimmed].reverse().find((m) => m.role === "user");
@@ -63,6 +74,7 @@ export async function POST(request) {
       "Content-Type": "text/plain; charset=utf-8",
       "X-Research-Label": encodeURIComponent(label),
       "X-Data-Source": snapshot.source,
+      "X-Messages-Remaining": String(remaining),
     },
   });
 }

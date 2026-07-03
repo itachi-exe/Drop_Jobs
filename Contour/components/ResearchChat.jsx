@@ -3,6 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 
 const LINK_RE = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g;
+const DAILY_MESSAGE_LIMIT = 10;
+const WALLET_STORAGE_KEY = "conduit_wallet";
+
+function shortAddress(address) {
+  return `${address.slice(0, 6)}…${address.slice(-4)}`;
+}
 
 function linkify(text, keyPrefix) {
   const parts = [];
@@ -117,15 +123,65 @@ export default function ResearchChat({ onBack, suggestedPrompts }) {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
+  const [wallet, setWallet] = useState(null);
+  const [connecting, setConnecting] = useState(false);
+  const [walletError, setWalletError] = useState(null);
+  const [remaining, setRemaining] = useState(null);
+  const [limitReached, setLimitReached] = useState(false);
   const scrollRef = useRef(null);
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem(WALLET_STORAGE_KEY);
+    if (saved) setWallet(saved);
+  }, []);
+
+  useEffect(() => {
+    if (!window.ethereum) return;
+    const handleAccountsChanged = (accounts) => {
+      if (accounts.length === 0) {
+        setWallet(null);
+        window.localStorage.removeItem(WALLET_STORAGE_KEY);
+      } else {
+        setWallet(accounts[0]);
+        window.localStorage.setItem(WALLET_STORAGE_KEY, accounts[0]);
+      }
+    };
+    window.ethereum.on?.("accountsChanged", handleAccountsChanged);
+    return () => window.ethereum.removeListener?.("accountsChanged", handleAccountsChanged);
+  }, []);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages]);
 
+  async function connectWallet() {
+    if (!window.ethereum) {
+      setWalletError("No wallet extension found in this browser.");
+      return;
+    }
+    setConnecting(true);
+    setWalletError(null);
+    try {
+      const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
+      setWallet(accounts[0]);
+      window.localStorage.setItem(WALLET_STORAGE_KEY, accounts[0]);
+    } catch {
+      setWalletError("Wallet connection was cancelled or failed.");
+    } finally {
+      setConnecting(false);
+    }
+  }
+
+  function disconnectWallet() {
+    setWallet(null);
+    setRemaining(null);
+    setLimitReached(false);
+    window.localStorage.removeItem(WALLET_STORAGE_KEY);
+  }
+
   async function sendMessage(text) {
     const question = text.trim();
-    if (!question || isStreaming) return;
+    if (!question || isStreaming || !wallet || limitReached) return;
 
     const history = [...messages, { role: "user", content: question }];
     setMessages([...history, { role: "assistant", content: "", streaming: true }]);
@@ -136,10 +192,11 @@ export default function ResearchChat({ onBack, suggestedPrompts }) {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: history }),
+        body: JSON.stringify({ messages: history, wallet }),
       });
 
       if (!res.ok || !res.body) {
+        if (res.status === 429) setLimitReached(true);
         const errJson = await res.json().catch(() => null);
         const errMessage = errJson?.message || `Chat request failed (${res.status}).`;
         setMessages((prev) => {
@@ -148,6 +205,13 @@ export default function ResearchChat({ onBack, suggestedPrompts }) {
           return next;
         });
         return;
+      }
+
+      const remainingHeader = res.headers.get("X-Messages-Remaining");
+      if (remainingHeader !== null) {
+        const remainingCount = Number(remainingHeader);
+        setRemaining(remainingCount);
+        if (remainingCount <= 0) setLimitReached(true);
       }
 
       const label = decodeURIComponent(res.headers.get("X-Research-Label") ?? "General Research");
@@ -210,14 +274,48 @@ export default function ResearchChat({ onBack, suggestedPrompts }) {
             Real tool calls against live Mantle data and the web. Watch it search, then check its sources.
           </div>
         </div>
-        <span className="flex items-center gap-1.5 rounded-full border border-hairline-strong px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-paper-dim">
-          <span className="h-1.5 w-1.5 rounded-full bg-signal" />
-          Live
-        </span>
+        {wallet ? (
+          <div className="flex items-center gap-2">
+            {remaining !== null && (
+              <span className="font-mono text-[11px] text-paper-faint">{remaining}/{DAILY_MESSAGE_LIMIT} today</span>
+            )}
+            <button
+              onClick={disconnectWallet}
+              className="flex items-center gap-1.5 rounded-full border border-hairline-strong px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-paper-dim transition-colors hover:border-paper hover:text-paper"
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-signal" />
+              {shortAddress(wallet)}
+            </button>
+          </div>
+        ) : (
+          <button
+            onClick={connectWallet}
+            disabled={connecting}
+            className="rounded-full bg-paper px-4 py-2 text-[13px] font-medium text-ink transition-opacity hover:opacity-85 disabled:opacity-60"
+          >
+            {connecting ? "Connecting…" : "Connect Wallet"}
+          </button>
+        )}
       </div>
 
       <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto rounded-2xl border border-hairline bg-ink-raised p-5">
-        {messages.length === 0 && (
+        {!wallet && (
+          <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
+            <p className="max-w-sm text-[14px] text-paper-faint">
+              Connect a wallet to chat with the research agent. Each wallet gets {DAILY_MESSAGE_LIMIT} messages a
+              day.
+            </p>
+            <button
+              onClick={connectWallet}
+              disabled={connecting}
+              className="rounded-full bg-paper px-5 py-2.5 text-[13px] font-medium text-ink transition-opacity hover:opacity-85 disabled:opacity-60"
+            >
+              {connecting ? "Connecting…" : "Connect Wallet"}
+            </button>
+            {walletError && <p className="max-w-sm text-[13px] text-danger">{walletError}</p>}
+          </div>
+        )}
+        {wallet && messages.length === 0 && (
           <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
             <p className="max-w-sm text-[14px] text-paper-faint">
               Ask about any of the 6 tracked Mantle protocols, another Mantle protocol entirely, the composability
@@ -246,14 +344,20 @@ export default function ResearchChat({ onBack, suggestedPrompts }) {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="Ask Conduit about Mantle protocols, composability, or this week's signal…"
+          placeholder={
+            !wallet
+              ? "Connect your wallet to chat…"
+              : limitReached
+                ? "Today's message limit reached…"
+                : "Ask Conduit about Mantle protocols, composability, or this week's signal…"
+          }
           rows={1}
-          disabled={isStreaming}
+          disabled={isStreaming || !wallet || limitReached}
           className="max-h-32 flex-1 resize-none rounded-2xl border border-hairline bg-panel px-4 py-3 text-[14px] text-paper placeholder:text-paper-faint focus:border-hairline-strong focus:outline-none disabled:opacity-60"
         />
         <button
           type="submit"
-          disabled={isStreaming || !input.trim()}
+          disabled={isStreaming || !input.trim() || !wallet || limitReached}
           className="rounded-full bg-paper px-5 py-3 text-[13px] font-medium text-ink transition-opacity hover:opacity-85 disabled:opacity-40"
         >
           {isStreaming ? "…" : "Send"}
