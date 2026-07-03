@@ -34,6 +34,16 @@ function describeTool(name, input) {
   }
 }
 
+// Claude reaches for em-dashes as a stylistic tic despite the system
+// prompt's instruction not to. Unlike the brief endpoint (one whole
+// response, cleaned in one pass — see cleanAgentText in lib/agent.js), this
+// is a live token stream, so the fix has to be per-chunk. A single-character
+// swap is safe to do per-chunk (no risk of splitting a multi-char pattern
+// across chunk boundaries the way markdown stripping would be).
+function stripDashesFromChunk(delta) {
+  return delta.replace(/—|–/g, ",");
+}
+
 function collectSourcesFromToolResult(name, result, sources) {
   if (!result) return;
   if (result.url) sources.set(result.url, result.name ?? result.slug ?? result.url);
@@ -85,7 +95,7 @@ export async function POST(request) {
         for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
           currentStream = createChatStream({ system, messages: conversation });
 
-          currentStream.on("text", (delta) => enqueue(delta));
+          currentStream.on("text", (delta) => enqueue(stripDashesFromChunk(delta)));
           currentStream.on("contentBlock", (block) => {
             if (block.type === "server_tool_use" && block.name === "web_search") {
               enqueue(`\n\n🔍 Searching the web: "${block.input?.query ?? ""}"\n\n`);

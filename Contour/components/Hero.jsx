@@ -20,7 +20,7 @@ export default function Hero({ onOpenDashboard, onHowItWorks, onOpenChat, brief 
           </h1>
 
           <p className="text-balance mt-6 max-w-lg text-[18px] leading-relaxed text-paper-dim">
-            The onchain research agent for Mantle. Raw chain data into interpreted signal —
+            The onchain research agent for Mantle. Raw chain data into interpreted signal
             in 60 seconds, not 6 hours.
           </p>
 

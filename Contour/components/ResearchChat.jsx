@@ -204,7 +204,7 @@ export default function ResearchChat({ onBack, suggestedPrompts }) {
         <div>
           <div className="font-mono text-[11px] uppercase tracking-wider text-paper-faint">Conduit Research Agent</div>
           <div className="mt-1 text-[13px] text-paper-dim">
-            Real tool calls against live Mantle data and the web — watch it search, then check its sources.
+            Real tool calls against live Mantle data and the web. Watch it search, then check its sources.
           </div>
         </div>
         <span className="flex items-center gap-1.5 rounded-full border border-hairline-strong px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-paper-dim">
@@ -218,7 +218,7 @@ export default function ResearchChat({ onBack, suggestedPrompts }) {
           <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
             <p className="max-w-sm text-[14px] text-paper-faint">
               Ask about any of the 6 tracked Mantle protocols, another Mantle protocol entirely, the composability
-              ratio, or this week's ranked signal — the agent will fetch and cite what it needs.
+              ratio, or this week's ranked signal. The agent will fetch and cite what it needs.
             </p>
             <div className="flex flex-wrap justify-center gap-2">
               {suggestedPrompts.map((prompt) => (

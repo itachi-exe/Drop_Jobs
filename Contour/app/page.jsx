@@ -27,7 +27,7 @@ const HOW_IT_WORKS_STEPS = [
   {
     step: "03",
     title: "Brief",
-    text: "The top-ranked signals are handed to an LLM at request time, which writes the interpretation live — nothing below is a pre-written string.",
+    text: "The top-ranked signals are handed to an LLM at request time, which writes the interpretation live. Nothing below is a pre-written string.",
   },
 ];
 
@@ -167,7 +167,7 @@ export default function Page() {
   const heroLines = dataLoading
     ? []
     : [
-        `> connected to Mantle mainnet — block #${snapshot.heartbeat?.blockNumber ?? "…"}`,
+        `> connected to Mantle mainnet · block #${snapshot.heartbeat?.blockNumber ?? "…"}`,
         `> tracked TVL: ${formatUsd(snapshot.ecosystem.totalTvl)} (${formatPct(
           (snapshot.ecosystem.totalTvl - snapshot.ecosystem.tvl7dAgo) / snapshot.ecosystem.tvl7dAgo,
           { signed: true }
@@ -187,12 +187,12 @@ export default function Page() {
       )}
       {snapshot?.source === "fallback" && (
         <div className="border-b border-hairline-strong bg-ink-raised px-8 py-3 text-center font-mono text-[12px] text-paper-faint">
-          ⚠ Live sources unreachable — showing clearly-labeled fallback data, not live Mantle data.
+          ⚠ Live sources unreachable. Showing clearly-labeled fallback data, not live Mantle data.
         </div>
       )}
       {snapshot?.source === "stale" && (
         <div className="border-b border-hairline-strong bg-ink-raised px-8 py-3 text-center font-mono text-[12px] text-paper-faint">
-          ⚠ Live refresh failed — showing the last known-good snapshot.
+          ⚠ Live refresh failed. Showing the last known-good snapshot.
         </div>
       )}
 
@@ -319,7 +319,7 @@ export default function Page() {
                 : [
                     { value: String(mergedProtocols.length), label: "near-native Mantle protocols tracked" },
                     { value: formatUsd(snapshot.ecosystem.totalTvl), label: "Mantle TVL surfaced live" },
-                    { value: `#${snapshot.heartbeat?.blockNumber ?? "—"}`, label: "latest Mantle block read" },
+                    { value: snapshot.heartbeat?.blockNumber ? `#${snapshot.heartbeat.blockNumber}` : "n/a", label: "latest Mantle block read" },
                   ]
             }
           />

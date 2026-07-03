@@ -1,7 +1,7 @@
 import "./globals.css";
 
 export const metadata = {
-  title: "Conduit — Read the chain, not just the charts",
+  title: "Conduit: Read the chain, not just the charts",
   description:
     "Conduit is the onchain research agent for Mantle. Live chain data into an interpreted signal, in 60 seconds, not 6 hours.",
 };

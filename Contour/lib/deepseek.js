@@ -60,7 +60,7 @@ export function formatDeepSeekError(err) {
     return "Agent call failed: invalid or missing DEEPSEEK_API_KEY.";
   }
   if (err?.status === 429) {
-    return "Agent call failed: rate limited by DeepSeek — try again shortly.";
+    return "Agent call failed: rate limited by DeepSeek. Try again shortly.";
   }
   return `Agent call failed: ${reason}`;
 }

@@ -32,22 +32,25 @@ function getClient() {
 
 // The UI applies its own typography (italics, section labels, etc.), so a
 // model that wraps its answer in *markdown emphasis* or **bold** ends up
-// showing literal asterisks on screen. Strip it defensively in case the
-// system prompt's instruction doesn't fully land.
-function stripMarkdown(text) {
+// showing literal asterisks on screen — and models reach for em-dashes as
+// a stylistic tic more than plain prose calls for. Strip both defensively
+// in case the system prompt's instruction doesn't fully land.
+export function cleanAgentText(text) {
   return text
     .replace(/\*\*(.+?)\*\*/g, "$1")
     .replace(/\*(.+?)\*/g, "$1")
     .replace(/`(.+?)`/g, "$1")
+    .replace(/\s*[—–]\s*/g, ", ")
+    .replace(/,\s*,/g, ",")
     .trim();
 }
 
 async function callAgentSkill({ system, prompt }) {
   const text = await callDeepSeek({ system, prompt });
-  return stripMarkdown(text);
+  return cleanAgentText(text);
 }
 
-const ANALYST_SYSTEM_PROMPT = `You are Conduit, an onchain research agent for the Mantle network. You write like a sharp analyst: plain English, specific numbers, no hedging filler, no "as an AI" disclaimers. You are given real, live-computed data (chain TVL, protocol TVL deltas, a composability methodology, a signal ranking) and must interpret it, not restate it. Never invent numbers that aren't in the provided data. Write plain prose only — no markdown (no *asterisks*, no **bold**, no backticks, no bullet lists); the UI applies its own typography.`;
+const ANALYST_SYSTEM_PROMPT = `You are Conduit, an onchain research agent for the Mantle network. You write like a sharp analyst: plain English, specific numbers, no hedging filler, no "as an AI" disclaimers. You are given real, live-computed data (chain TVL, protocol TVL deltas, a composability methodology, a signal ranking) and must interpret it, not restate it. Never invent numbers that aren't in the provided data. Write plain prose only: no markdown (no asterisks, no bold, no backticks, no bullet lists) and no em-dashes or en-dashes as punctuation; use periods and commas instead. The UI applies its own typography.`;
 
 export async function generateEcosystemBrief({ ecosystem, composability, netFlow, topSignal }) {
   const prompt = `Live Mantle ecosystem snapshot:
@@ -170,6 +173,7 @@ Rules:
 - Prefer your tools over web_search for anything about Mantle TVL/protocols — they're the source of truth, not a website's summary of it.
 - When you use web_search or a tool that returns a URL, that source is tracked automatically and appended as a "Sources" list after your answer — you don't need to format citations yourself, just write naturally and use the tools when they'd genuinely improve the answer.
 - Write like a sharp analyst: direct, specific, no filler, no "as an AI" disclaimers. Keep answers to 2-5 sentences unless the question genuinely needs more.
+- No markdown (no asterisks, no bold, no backticks) and no em-dashes or en-dashes as punctuation; use periods and commas instead. Plain prose only.
 
 ${buildResearchContext(context)}`;
 }
@@ -295,7 +299,7 @@ export function formatClaudeError(err) {
     return "Agent call failed: invalid or missing ANTHROPIC_API_KEY.";
   }
   if (err?.status === 429) {
-    return "Agent call failed: rate limited by the LLM provider — try again shortly.";
+    return "Agent call failed: rate limited by the LLM provider. Try again shortly.";
   }
   return `Agent call failed: ${reason}`;
 }
