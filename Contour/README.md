@@ -162,6 +162,25 @@ even though the CLI itself only touches `@anthropic-ai/sdk` and `viem` —
 heavier install than a standalone CLI package would be, not a functional
 issue.
 
+## LLM Skill
+
+`skill/conduit-mantle/` is a portable, dependency-free skill package (zipped
+for download at `public/downloads/conduit-mantle-skill.zip`, linked from the
+dashboard). It ports the read-only data half of the pipeline — chain
+heartbeat, TVL snapshot, signal ranking, composability, protocol search/detail
+— into a single script, `scripts/conduit.mjs`, that needs only Node 18+ (no
+`npm install`, no API key, no viem dependency — the RPC calls are raw
+`eth_*` JSON-RPC over `fetch`).
+
+Upload the zip to Claude as a Skill (or drop the folder anywhere an agent can
+run a script — Claude Code, Cursor, a custom agent), and the model can call
+`node scripts/conduit.mjs snapshot|status|search "<name>"|detail <slug>` on
+its own mid-conversation. `SKILL.md` carries the frontmatter description and
+usage instructions Claude's Skills system reads to decide when to use it.
+
+Run `npm run skill:zip` after changing anything under `skill/` to
+regenerate the downloadable archive.
+
 ## Endpoints
 
 - `GET /api/snapshot` — raw live data: ecosystem TVL, per-protocol TVL +

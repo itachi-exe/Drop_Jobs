@@ -225,6 +225,25 @@ export default function Page() {
               <div className="mt-6 max-w-md">
                 <CopyCommand command="npx conduit-mantle" />
               </div>
+
+              <div className="mt-10 max-w-xl border-t border-hairline pt-8">
+                <span className="font-mono text-[11px] uppercase tracking-wider text-paper-faint">Skill</span>
+                <h3 className="mt-2 text-xl font-semibold tracking-tight text-paper">
+                  Or give your own LLM the skill.
+                </h3>
+                <p className="mt-3 text-[15px] leading-relaxed text-paper-dim">
+                  A self-contained skill package — no npm install, no API key, just Node 18+.
+                  Upload it to Claude as a Skill, or drop it into any agent that can run a
+                  script, and it can pull live Mantle data mid-conversation.
+                </p>
+                <a
+                  href="/downloads/conduit-mantle-skill.zip"
+                  download
+                  className="mt-5 inline-flex items-center gap-2 rounded-full border border-hairline-strong px-5 py-2.5 text-[13px] font-medium text-paper transition-colors hover:border-paper"
+                >
+                  Download conduit-mantle-skill.zip
+                </a>
+              </div>
             </div>
           </section>
 

@@ -13,7 +13,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "oxlint",
-    "cli": "node cli/conduit.js"
+    "cli": "node cli/conduit.js",
+    "skill:zip": "cd skill && rm -f ../public/downloads/conduit-mantle-skill.zip && zip -r ../public/downloads/conduit-mantle-skill.zip conduit-mantle -x '*.DS_Store'"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.109.1",
