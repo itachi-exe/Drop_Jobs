@@ -14,7 +14,7 @@ function jsonError(status, error, message) {
 
 export async function POST(request) {
   if (!isClaudeConfigured() && !isDeepSeekConfigured()) {
-    return jsonError(503, "agent_not_configured", "No LLM provider is configured (ANTHROPIC_API_KEY or DEEPSEEK_API_KEY).");
+    return jsonError(503, "agent_not_configured", "Conduit's chat agent is not reachable right now.");
   }
 
   let body;

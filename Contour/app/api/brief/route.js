@@ -7,7 +7,7 @@ import { isDeepSeekConfigured, formatDeepSeekError } from "@/lib/deepseek";
 export async function POST(request) {
   if (!isDeepSeekConfigured() && !isClaudeConfigured()) {
     return NextResponse.json(
-      { error: "agent_not_configured", message: "No LLM provider is configured (DEEPSEEK_API_KEY or ANTHROPIC_API_KEY)." },
+      { error: "agent_not_configured", message: "Agent commentary isn't available right now." },
       { status: 503 }
     );
   }

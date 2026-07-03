@@ -53,13 +53,12 @@ export async function callDeepSeek({ system, prompt, messages, maxTokens = 500 }
   return text.trim();
 }
 
+// Kept generic on purpose — this is user-facing (rendered directly in
+// AgentBrief/SignalCard), so it never names a provider, an env var, or
+// echoes the raw upstream error text.
 export function formatDeepSeekError(err) {
-  const reason = err?.message ?? String(err);
-  if (err?.status === 401 || /authentication|invalid api key/i.test(reason)) {
-    return "Agent call failed: invalid or missing DEEPSEEK_API_KEY.";
-  }
   if (err?.status === 429) {
-    return "Agent call failed: rate limited by DeepSeek. Try again shortly.";
+    return "Agent commentary is temporarily unavailable. Try again shortly.";
   }
-  return `Agent call failed: ${reason}`;
+  return "Agent commentary isn't available right now.";
 }

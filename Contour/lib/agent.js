@@ -66,7 +66,7 @@ async function callAgentSkill({ system, prompt }) {
       const text = message.content.find((block) => block.type === "text")?.text ?? "";
       return cleanAgentText(text);
     } catch {
-      throw Object.assign(new Error("Neither DeepSeek nor Claude is reachable right now."), { code: "ALL_PROVIDERS_DOWN" });
+      throw Object.assign(new Error("Agent commentary isn't available right now."), { code: "ALL_PROVIDERS_DOWN" });
     }
   }
 }
@@ -383,7 +383,7 @@ export async function runChatTurn({ conversation, context, onChunk, streamRef })
       maxTokens: 700,
     });
     emit(cleanAgentText(text));
-    emit("\n\nℹ Answered by DeepSeek since Claude was unavailable. No live web search or tool calls in this mode.");
+    emit("\n\nℹ Couldn't search the web or run extra lookups for this one.");
   }
 
   try {
