@@ -3,13 +3,9 @@ import AgentBrief from "./AgentBrief";
 export default function Hero({ onOpenDashboard, onHowItWorks, onOpenChat, brief }) {
   return (
     <section className="relative overflow-hidden">
-      <img
-        src="/hero-bg.jpg"
-        alt=""
-        className="absolute inset-0 h-full w-full object-cover opacity-35 grayscale"
-      />
-      <div className="absolute inset-0 bg-gradient-to-b from-ink from-15% via-ink/85 to-ink" />
-      <div className="bg-noise absolute inset-0" />
+      <img src="/hero-bg.jpg" alt="" className="absolute inset-0 h-full w-full object-cover" />
+      <div className="absolute inset-0 bg-gradient-to-r from-ink via-ink/75 to-ink/10" />
+      <div className="absolute inset-0 bg-gradient-to-t from-ink via-transparent to-ink/50" />
 
       <div className="relative mx-auto grid max-w-6xl grid-cols-[1.1fr_0.9fr] items-center gap-16 px-8 pb-28 pt-24">
         <div>
