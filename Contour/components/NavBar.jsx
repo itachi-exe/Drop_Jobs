@@ -1,4 +1,4 @@
-export default function NavBar({ onNavigate, onOpenDashboard, onOpenChat }) {
+export default function NavBar({ onNavigate, onOpenDashboard, onOpenChat, onOpenDocs }) {
   return (
     <header className="sticky top-0 z-50 border-b border-hairline bg-ink/85 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-8">
@@ -20,7 +20,7 @@ export default function NavBar({ onNavigate, onOpenDashboard, onOpenChat }) {
           <button onClick={() => onNavigate("how-it-works")} className="transition-colors hover:text-paper">
             How it works
           </button>
-          <button onClick={() => onNavigate("footer")} className="transition-colors hover:text-paper">
+          <button onClick={onOpenDocs} className="transition-colors hover:text-paper">
             Docs
           </button>
         </nav>

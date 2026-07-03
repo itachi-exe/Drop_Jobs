@@ -17,7 +17,7 @@ const COLUMNS = [
   },
 ];
 
-export default function Footer() {
+export default function Footer({ onOpenDocs }) {
   return (
     <footer id="footer" className="border-t border-hairline">
       <div className="mx-auto max-w-6xl px-8 py-16">
@@ -36,13 +36,24 @@ export default function Footer() {
             <div key={column.title}>
               <div className="font-mono text-[11px] uppercase tracking-wider text-paper-faint">{column.title}</div>
               <ul className="mt-4 space-y-3">
-                {column.links.map((link) => (
-                  <li key={link}>
-                    <a href="#top" className="text-[13px] text-paper-dim transition-colors hover:text-paper">
-                      {link}
-                    </a>
-                  </li>
-                ))}
+                {column.links.map((link) =>
+                  link === "Docs" ? (
+                    <li key={link}>
+                      <button
+                        onClick={onOpenDocs}
+                        className="text-[13px] text-paper-dim transition-colors hover:text-paper"
+                      >
+                        {link}
+                      </button>
+                    </li>
+                  ) : (
+                    <li key={link}>
+                      <a href="#top" className="text-[13px] text-paper-dim transition-colors hover:text-paper">
+                        {link}
+                      </a>
+                    </li>
+                  )
+                )}
               </ul>
             </div>
           ))}

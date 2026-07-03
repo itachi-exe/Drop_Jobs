@@ -12,6 +12,7 @@ import StatsRow from "@/components/StatsRow";
 import Footer from "@/components/Footer";
 import ResearchChat from "@/components/ResearchChat";
 import CopyCommand from "@/components/CopyCommand";
+import Docs from "@/components/Docs";
 import { formatUsd, formatSignedUsd, formatPct, formatTimestamp } from "@/lib/format";
 
 const HOW_IT_WORKS_STEPS = [
@@ -136,6 +137,11 @@ export default function Page() {
     window.scrollTo({ top: 0 });
   }
 
+  function openDocs() {
+    setView("docs");
+    window.scrollTo({ top: 0 });
+  }
+
   function backToDashboard() {
     setView("landing");
     setPendingScroll("ecosystem");
@@ -179,7 +185,12 @@ export default function Page() {
 
   return (
     <div id="top">
-      <NavBar onNavigate={navigate} onOpenDashboard={() => navigate("ecosystem")} onOpenChat={openChat} />
+      <NavBar
+        onNavigate={navigate}
+        onOpenDashboard={() => navigate("ecosystem")}
+        onOpenChat={openChat}
+        onOpenDocs={openDocs}
+      />
 
       {snapshotError && (
         <div className="border-b border-danger/30 bg-danger/10 px-8 py-3 text-center font-mono text-[12px] text-danger">
@@ -379,8 +390,14 @@ export default function Page() {
         </main>
       )}
 
+      {view === "docs" && (
+        <main>
+          <Docs onBack={backToDashboard} />
+        </main>
+      )}
+
       <div ref={(el) => (sectionRefs.current.footer = el)}>
-        <Footer />
+        <Footer onOpenDocs={openDocs} />
       </div>
     </div>
   );

@@ -211,12 +211,14 @@ regenerate the downloadable archive.
   computed from the snapshot.
 - `POST /api/brief` — `{ type: "ecosystem" | "signal" | "asset", slug? }`
   → calls the LLM live, returns the generated text.
-- `POST /api/chat` — `{ messages: [{ role, content }, ...] }` → runs a real
-  agentic tool-use loop (web search + live Mantle data tools, see above) on
-  Claude, falling back to a plain DeepSeek call if Claude is unavailable.
-  Streams the reply as plain text, with visible tool-call status lines and
-  a Sources list appended. Response header `X-Research-Label` carries the
-  deterministic topic label for the turn.
+- `POST /api/chat` — `{ messages: [{ role, content }, ...], wallet }` → runs
+  a real agentic tool-use loop (web search + live Mantle data tools, see
+  above) on Claude, falling back to a plain DeepSeek call if Claude is
+  unavailable. `wallet` must be a connected `0x`-address; see "Wallet gate &
+  rate limit" above. Streams the reply as plain text, with visible tool-call
+  status lines and a Sources list appended. Response headers carry
+  `X-Research-Label` (topic label) and `X-Messages-Remaining` (daily quota
+  left for that wallet).
 
 ## Stack
 
