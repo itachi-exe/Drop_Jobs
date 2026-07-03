@@ -11,6 +11,7 @@ import AssetPanel from "@/components/AssetPanel";
 import StatsRow from "@/components/StatsRow";
 import Footer from "@/components/Footer";
 import ResearchChat from "@/components/ResearchChat";
+import CopyCommand from "@/components/CopyCommand";
 import { formatUsd, formatSignedUsd, formatPct, formatTimestamp } from "@/lib/format";
 
 const HOW_IT_WORKS_STEPS = [
@@ -304,6 +305,21 @@ export default function Page() {
                     <p className="mt-2 text-[14px] leading-relaxed text-paper-dim">{item.text}</p>
                   </div>
                 ))}
+              </div>
+            </div>
+          </section>
+
+          <section className="border-t border-hairline">
+            <div className="mx-auto max-w-6xl px-8 py-20">
+              <span className="font-mono text-[11px] uppercase tracking-wider text-paper-faint">Terminal</span>
+              <h2 className="mt-2 max-w-xl text-3xl font-semibold tracking-tight text-paper">
+                Same agent, in your terminal.
+              </h2>
+              <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-paper-dim">
+                Real tool-calling, real Mantle data, real web search when Claude needs it. No browser required.
+              </p>
+              <div className="mt-6 max-w-md">
+                <CopyCommand command="npx conduit-mantle" />
               </div>
             </div>
           </section>

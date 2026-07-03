@@ -135,6 +135,33 @@ live snapshot fetch fails and there's no stale cache to serve instead — the
 response is tagged `source: "fallback"` and the UI shows a visible banner.
 Default path is always live.
 
+## Terminal CLI
+
+The same agent (`lib/agent.js`'s `runChatTurn` — real tool-calling, real
+Mantle data, Claude with DeepSeek fallback), in a terminal instead of a
+browser:
+
+```bash
+npx conduit-mantle
+```
+
+or, from a checkout of this repo:
+
+```bash
+npm run cli
+```
+
+`cli/conduit.js` is a thin terminal wrapper around the exact same shared
+engine the web chat uses — same tools, same fallback behavior, same live
+Mantle RPC + DefiLlama data fetched fresh at startup. It reads
+`ANTHROPIC_API_KEY`/`DEEPSEEK_API_KEY` from the environment or a
+`.env.local`/`.env` file in the current directory. One known tradeoff:
+since the CLI is published from the same package as the web app, `npx
+conduit-mantle` installs the full Next.js/React/Recharts dependency tree
+even though the CLI itself only touches `@anthropic-ai/sdk` and `viem` —
+heavier install than a standalone CLI package would be, not a functional
+issue.
+
 ## Endpoints
 
 - `GET /api/snapshot` — raw live data: ecosystem TVL, per-protocol TVL +

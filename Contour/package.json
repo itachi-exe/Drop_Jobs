@@ -1,13 +1,19 @@
 {
-  "name": "conduit",
-  "private": true,
-  "version": "0.0.0",
+  "name": "conduit-mantle",
+  "version": "0.1.0",
+  "description": "Conduit: the onchain research agent for Mantle. Real Mantle RPC + DefiLlama data, ranked signals, and a real LLM (Claude with live tool-calling/web search, falling back to DeepSeek) writing the interpretation. Web dashboard + `conduit` terminal agent.",
+  "license": "MIT",
+  "keywords": ["mantle", "defi", "onchain", "research", "agent", "cli", "claude", "deepseek", "llm"],
   "type": "module",
+  "bin": {
+    "conduit": "./cli/conduit.js"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "oxlint"
+    "lint": "oxlint",
+    "cli": "node cli/conduit.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.109.1",

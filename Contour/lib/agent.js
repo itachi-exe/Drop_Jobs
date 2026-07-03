@@ -1,9 +1,9 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { getSnapshot } from "./snapshot";
-import { rankSignals, computeComposability, computeNetFlow7d } from "./signals";
-import { getChainHeartbeat } from "./mantle";
-import { searchMantleProtocols, getProtocolDetail } from "./defillama";
-import { callDeepSeek } from "./deepseek";
+import { getSnapshot } from "./snapshot.js";
+import { rankSignals, computeComposability, computeNetFlow7d } from "./signals.js";
+import { getChainHeartbeat } from "./mantle.js";
+import { searchMantleProtocols, getProtocolDetail } from "./defillama.js";
+import { callDeepSeek, isDeepSeekConfigured } from "./deepseek.js";
 
 // Interpretation layer. Every brief below is generated at runtime by a real
 // LLM call against the live ranked signals — nothing here is a pre-written
@@ -305,8 +305,9 @@ async function runToolUnsafe(name, input) {
 }
 
 // Real streaming call with tools — returns the Anthropic SDK's MessageStream
-// so the route handler can pipe `text` events straight into a Response
-// stream, and inspect tool_use/server_tool_use blocks for the agentic loop.
+// so the caller can pipe `text` events straight to its own output (an HTTP
+// stream, a terminal, anything), and inspect tool_use/server_tool_use
+// blocks for the agentic loop.
 export function createChatStream({ system, messages, tools = CHAT_TOOLS }) {
   const client = getClient();
   if (!client) {
@@ -319,4 +320,141 @@ export function createChatStream({ system, messages, tools = CHAT_TOOLS }) {
     messages,
     tools,
   });
+}
+
+const MAX_TOOL_ROUNDS = 4;
+
+function describeToolCall(name, input) {
+  switch (name) {
+    case "get_ecosystem_snapshot":
+      return "Pulling the freshest ecosystem snapshot…";
+    case "get_protocol_detail":
+      return `Fetching live TVL data for "${input?.slug ?? "protocol"}"…`;
+    case "search_mantle_protocols":
+      return `Searching Mantle protocols for "${input?.query ?? ""}"…`;
+    case "get_mantle_chain_status":
+      return "Checking the live Mantle chain status…";
+    default:
+      return `Running ${name}…`;
+  }
+}
+
+function collectSourcesFromToolResult(result, sources) {
+  if (!result) return;
+  if (result.url) sources.set(result.url, result.name ?? result.slug ?? result.url);
+  if (Array.isArray(result.results)) {
+    for (const r of result.results) {
+      if (r.url) sources.set(r.url, r.name ?? r.slug ?? r.url);
+    }
+  }
+}
+
+// Claude reaches for em-dashes as a stylistic tic despite the system
+// prompt's instruction not to. Unlike a brief (one whole response, cleaned
+// in one pass by cleanAgentText), this streams token by token, so the fix
+// has to be per-chunk. A single-character swap is safe to do per-chunk (no
+// risk of splitting a multi-char pattern across chunk boundaries the way
+// markdown stripping would be).
+function stripDashesFromChunk(delta) {
+  return delta.replace(/—|–/g, ",");
+}
+
+// The shared chat engine — one real agentic turn (tool-use loop, Claude
+// primary / DeepSeek fallback), used by both /api/chat (HTTP streaming) and
+// the CLI (terminal stdout). `onChunk` receives every piece of output text
+// exactly once, in order: tool/search status lines, the answer itself, and
+// a trailing Sources list, so callers can just pipe it to whatever output
+// they have — a Response stream, process.stdout, anything.
+export async function runChatTurn({ conversation, context, onChunk, streamRef }) {
+  const system = buildChatSystemPrompt(context);
+  const sources = new Map();
+  let bytesSent = false;
+
+  const emit = (text) => {
+    if (!text) return;
+    bytesSent = true;
+    onChunk(text);
+  };
+
+  async function runDeepSeekFallback() {
+    const text = await callDeepSeek({
+      system: buildFallbackChatSystemPrompt(context),
+      messages: conversation,
+      maxTokens: 700,
+    });
+    emit(cleanAgentText(text));
+    emit("\n\nℹ Answered by DeepSeek since Claude was unavailable. No live web search or tool calls in this mode.");
+  }
+
+  try {
+    if (!isClaudeConfigured()) {
+      await runDeepSeekFallback();
+      return;
+    }
+
+    let currentConversation = conversation;
+
+    for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
+      const stream = createChatStream({ system, messages: currentConversation });
+      if (streamRef) streamRef.current = stream;
+
+      stream.on("text", (delta) => emit(stripDashesFromChunk(delta)));
+      stream.on("contentBlock", (block) => {
+        if (block.type === "server_tool_use" && block.name === "web_search") {
+          emit(`\n\n🔍 Searching the web: "${block.input?.query ?? ""}"\n\n`);
+        } else if (block.type === "web_search_tool_result" && Array.isArray(block.content)) {
+          for (const result of block.content) {
+            if (result.url) sources.set(result.url, result.title || result.url);
+          }
+        } else if (block.type === "tool_use") {
+          emit(`\n\n🛠 ${describeToolCall(block.name, block.input)}\n\n`);
+        }
+      });
+
+      const finalMessage = await stream.finalMessage();
+
+      if (finalMessage.stop_reason !== "tool_use") break;
+
+      const toolUseBlocks = finalMessage.content.filter((b) => b.type === "tool_use");
+      if (toolUseBlocks.length === 0) break;
+
+      currentConversation = [...currentConversation, { role: "assistant", content: finalMessage.content }];
+
+      const toolResults = await Promise.all(
+        toolUseBlocks.map(async (block) => {
+          const result = await runTool(block.name, block.input);
+          collectSourcesFromToolResult(result, sources);
+          return { type: "tool_result", tool_use_id: block.id, content: JSON.stringify(result) };
+        })
+      );
+
+      currentConversation = [...currentConversation, { role: "user", content: toolResults }];
+    }
+
+    if (sources.size > 0) {
+      emit("\n\n**Sources:**\n");
+      for (const [url, title] of sources) {
+        emit(`- [${title}](${url})\n`);
+      }
+    }
+  } catch {
+    // Claude failed mid-request. If nothing has reached the caller yet for
+    // this turn, it's safe to retry the whole thing on DeepSeek instead of
+    // showing an error. If partial content already went out, restarting
+    // would look like two conflicting answers, so fall through to a plain
+    // note instead of pretending.
+    if (!bytesSent && isDeepSeekConfigured()) {
+      try {
+        await runDeepSeekFallback();
+        return;
+      } catch {
+        // both providers failed this turn — fall through to the note below
+      }
+    }
+    emit(
+      bytesSent
+        ? "\n\nℹ The rest of this answer could not be completed."
+        : "ℹ Conduit's chat agent is not reachable right now."
+    );
+  }
 }

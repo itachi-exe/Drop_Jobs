@@ -1,8 +1,8 @@
-import { cached, getStale } from "./cache";
-import { getChainTvlHistory, getProtocolMantleHistory, findClosest, daysAgo } from "./defillama";
-import { getChainHeartbeat } from "./mantle";
-import { TRACKED_PROTOCOLS } from "./protocols";
-import { FALLBACK_SNAPSHOT } from "./fallbackData";
+import { cached, getStale } from "./cache.js";
+import { getChainTvlHistory, getProtocolMantleHistory, findClosest, daysAgo } from "./defillama.js";
+import { getChainHeartbeat } from "./mantle.js";
+import { TRACKED_PROTOCOLS } from "./protocols.js";
+import { FALLBACK_SNAPSHOT } from "./fallbackData.js";
 
 const SNAPSHOT_TTL_MS = 60_000;
 const CACHE_KEY = "snapshot";

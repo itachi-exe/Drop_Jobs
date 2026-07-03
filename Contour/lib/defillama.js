@@ -1,4 +1,4 @@
-import { cached } from "./cache";
+import { cached } from "./cache.js";
 
 const BASE = "https://api.llama.fi";
 const DAY = 86400;
