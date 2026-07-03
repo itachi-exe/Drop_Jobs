@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from "react";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
-import { formatUsd } from "../lib/format";
+import { formatUsd, formatShortDate } from "../lib/format";
 
 const RANGES = [
   { id: "7d", label: "7D", days: 7 },
@@ -10,15 +10,11 @@ const RANGES = [
   { id: "all", label: "ALL", days: 90 },
 ];
 
-function formatDate(unixSeconds) {
-  return new Date(unixSeconds * 1000).toISOString().slice(0, 10);
-}
-
 function TrendTooltip({ active, payload, label }) {
   if (!active || !payload?.length) return null;
   return (
     <div className="rounded-lg border border-hairline-strong bg-ink-raised px-3 py-2 font-mono text-[12px]">
-      <div className="text-paper-faint">{formatDate(label)}</div>
+      <div className="text-paper-faint">{formatShortDate(label)}</div>
       <div className="mt-1 text-signal">{formatUsd(payload[0].value)} TVL</div>
     </div>
   );
@@ -60,7 +56,7 @@ export default function TrendChart({ data, accent = "var(--color-signal)" }) {
             <CartesianGrid stroke="rgba(245,245,240,0.06)" vertical={false} />
             <XAxis
               dataKey="date"
-              tickFormatter={formatDate}
+              tickFormatter={formatShortDate}
               tick={{ fill: "rgba(245,245,240,0.4)", fontSize: 11, fontFamily: "IBM Plex Mono" }}
               tickLine={false}
               axisLine={{ stroke: "rgba(245,245,240,0.1)" }}

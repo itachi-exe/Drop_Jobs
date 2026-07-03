@@ -1,3 +1,5 @@
+import TypedText from "./TypedText";
+
 export default function AgentBrief({
   label = "Agent Brief",
   timestamp,
@@ -35,7 +37,11 @@ export default function AgentBrief({
         <p className="mt-4 max-w-3xl font-mono text-[13px] leading-relaxed text-paper-faint">⚠ {error}</p>
       ) : (
         <>
-          {text && <p className="mt-4 max-w-3xl text-[15px] leading-relaxed text-paper-dim">{text}</p>}
+          {text && (
+            <p className="mt-4 max-w-3xl text-[15px] leading-relaxed text-paper-dim">
+              <TypedText text={text} />
+            </p>
+          )}
 
           {lines && (
             <div className="mt-4 space-y-1.5 font-mono text-[13px] text-paper-dim">
@@ -49,7 +55,11 @@ export default function AgentBrief({
               {conclusionStatus === "error" && (
                 <div className="mt-3 text-paper-faint">⚠ {conclusion}</div>
               )}
-              {conclusionStatus === "ready" && <div className="mt-3 text-paper">{conclusion}</div>}
+              {conclusionStatus === "ready" && (
+                <div className="mt-3 text-paper">
+                  <TypedText text={conclusion} />
+                </div>
+              )}
             </div>
           )}
 
@@ -58,7 +68,9 @@ export default function AgentBrief({
               {sections.map((section) => (
                 <div key={section.label}>
                   <div className="font-mono text-[11px] uppercase tracking-wider text-signal">{section.label}</div>
-                  <p className="mt-2 text-[14px] leading-relaxed text-paper-dim">{section.text}</p>
+                  <p className="mt-2 text-[14px] leading-relaxed text-paper-dim">
+                    <TypedText text={section.text} />
+                  </p>
                 </div>
               ))}
             </div>

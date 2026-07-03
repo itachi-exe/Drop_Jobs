@@ -11,7 +11,7 @@ import AssetPanel from "@/components/AssetPanel";
 import StatsRow from "@/components/StatsRow";
 import Footer from "@/components/Footer";
 import ResearchChat from "@/components/ResearchChat";
-import { formatUsd, formatSignedUsd, formatPct } from "@/lib/format";
+import { formatUsd, formatSignedUsd, formatPct, formatTimestamp } from "@/lib/format";
 
 const HOW_IT_WORKS_STEPS = [
   {
@@ -30,12 +30,6 @@ const HOW_IT_WORKS_STEPS = [
     text: "The top-ranked signals are handed to an LLM at request time, which writes the interpretation live — nothing below is a pre-written string.",
   },
 ];
-
-function formatTimestamp(ms) {
-  if (!ms) return null;
-  const d = new Date(ms);
-  return `${d.toISOString().slice(0, 10)} · ${d.toISOString().slice(11, 16)} UTC`;
-}
 
 async function postBrief(payload) {
   const res = await fetch("/api/brief", {
