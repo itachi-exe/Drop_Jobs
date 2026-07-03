@@ -26,7 +26,7 @@ const LAYERS = [
   },
   {
     name: "Signal",
-    text: "A pure function diffs current vs. prior snapshot and ranks what changed by significance — magnitude times how unusual the move is against that protocol's own volatility.",
+    text: "A pure function diffs current vs. prior snapshot and ranks what changed by significance: magnitude times how unusual the move is against that protocol's own volatility.",
   },
   {
     name: "Agent",
@@ -34,7 +34,7 @@ const LAYERS = [
   },
   {
     name: "Surface",
-    text: "Four distribution surfaces — dashboard, chat, CLI, LLM skill — all consume this same pipeline. None is a reduced implementation of another.",
+    text: "Four distribution surfaces (dashboard, chat, CLI, LLM skill) all consume this same pipeline. None is a reduced implementation of another.",
   },
 ];
 
@@ -80,13 +80,13 @@ export default function Docs({ onBack }) {
       <Section num="01" eyebrow="Problem" title="Onchain data is public. Understanding it isn't.">
         <p>
           Reading the actual state of a chain like Mantle today means manually stitching together explorers,
-          protocol dashboards, and ad hoc queries, then forming a judgment by hand. The friction isn't access — it's
+          protocol dashboards, and ad hoc queries, then forming a judgment by hand. The friction isn't access. It's
           synthesis. A researcher can see that a protocol's TVL moved, but not whether that move is routine noise or
           the most significant thing that happened on the chain that week.
         </p>
         <p>
           Conduit closes that gap by doing what a human researcher does, at machine speed: it watches the ecosystem,
-          detects what changed, ranks it by significance, and explains it in plain language — with the option to ask
+          detects what changed, ranks it by significance, and explains it in plain language, with the option to ask
           it anything further and have it go look.
         </p>
       </Section>
@@ -94,7 +94,7 @@ export default function Docs({ onBack }) {
       <Section num="02" eyebrow="Principles" title="Live data. Live inference. Disclosed provenance.">
         <p>
           <strong className="text-paper">Live data only.</strong> Every number shown is fetched from Mantle's public
-          RPC or DefiLlama's public API at request time — nothing hardcoded on the default path.
+          RPC or DefiLlama's public API at request time; nothing hardcoded on the default path.
         </p>
         <p>
           <strong className="text-paper">Live inference only.</strong> Every brief and every chat reply is generated
@@ -120,7 +120,7 @@ export default function Docs({ onBack }) {
 
       <Section num="04" eyebrow="Methodology" title="Significance, not just size.">
         <p>
-          Raw percentage change is a poor significance measure on its own — a large, stable protocol drifting 1% is
+          Raw percentage change is a poor significance measure on its own: a large, stable protocol drifting 1% is
           noise, while a small, usually-quiet protocol moving three times its typical weekly swing is a real signal.
           Each tracked protocol is scored as:
         </p>
@@ -133,7 +133,7 @@ unusualness  = |7-day % change| ÷ (that protocol's own trailing daily
           Volatility is computed per protocol from its own trailing daily return series, so a naturally volatile DEX
           and a naturally stable lending market are each judged against their own baseline. Separately, tracked
           protocols are classified as active capital (Dexs, Lending) versus idle capital (RWA) using DefiLlama's own
-          category taxonomy — a disclosed, reproducible methodology, not an invented score.
+          category taxonomy: a disclosed, reproducible methodology, not an invented score.
         </p>
       </Section>
 
@@ -162,7 +162,7 @@ unusualness  = |7-day % change| ÷ (that protocol's own trailing daily
 
       <Section num="06" eyebrow="Access control" title="Connect once, 10 messages a day.">
         <p>
-          The conversational agent requires a connected wallet before it will respond — any injected, EIP-1193
+          The conversational agent requires a connected wallet before it will respond: any injected, EIP-1193
           provider (MetaMask, Rabby, OKX, and similar). No WalletConnect step, no signature: connecting supplies only
           an address, used to meter usage, not to authenticate ownership.
         </p>
@@ -174,7 +174,7 @@ unusualness  = |7-day % change| ÷ (that protocol's own trailing daily
 
       <Section num="07" eyebrow="Surfaces" title="Not confined to a browser tab.">
         <p>
-          Three surfaces share the identical pipeline and agent logic — none is a reduced implementation of another.
+          Three surfaces share the identical pipeline and agent logic. None is a reduced implementation of another.
         </p>
         <div>
           <span className="font-mono text-[13px] text-paper">Terminal</span>
@@ -203,8 +203,8 @@ unusualness  = |7-day % change| ÷ (that protocol's own trailing daily
 
       <Section num="08" eyebrow="Scope" title="What's shipped, what isn't.">
         <p>
-          Conduit today tracks six near-native Mantle protocols in depth — Merchant Moe, Agni Finance, Fluxion
-          Network, INIT Capital, Lendle, and Mantle Index Four Fund — with full historical TVL and signal ranking,
+          Conduit today tracks six near-native Mantle protocols in depth (Merchant Moe, Agni Finance, Fluxion
+          Network, INIT Capital, Lendle, and Mantle Index Four Fund) with full historical TVL and signal ranking,
           plus on-demand search and detail lookup across every other protocol DefiLlama tracks on Mantle.
         </p>
         <p>
