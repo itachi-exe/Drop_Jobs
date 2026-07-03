@@ -2,7 +2,7 @@ import ProtocolList from "./ProtocolList";
 import ProtocolLogo from "./ProtocolLogo";
 import TrendChart from "./TrendChart";
 import AgentBrief from "./AgentBrief";
-import { formatUsd, formatSignedUsd, formatPct } from "../lib/format";
+import { formatUsd, formatSignedUsd, formatPct } from "@/shared/format";
 
 export default function AssetPanel({ protocols, selectedId, onSelect, onBack, brief }) {
   const protocol = protocols.find((p) => p.slug === selectedId) ?? protocols[0];

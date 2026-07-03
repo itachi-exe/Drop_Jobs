@@ -1,8 +1,8 @@
-import { getSnapshot } from "@/lib/snapshot";
-import { rankSignals, computeComposability, computeNetFlow7d } from "@/lib/signals";
-import { pickResearchLabel, runChatTurn, isClaudeConfigured } from "@/lib/agent";
-import { isDeepSeekConfigured } from "@/lib/deepseek";
-import { checkWalletLimit, recordWalletMessage } from "@/lib/rateLimit";
+import { getSnapshot } from "@/conduit-backend/snapshot";
+import { rankSignals, computeComposability, computeNetFlow7d } from "@/conduit-backend/signals";
+import { pickResearchLabel, runChatTurn, isClaudeConfigured } from "@/conduit-agent/agent";
+import { isDeepSeekConfigured } from "@/conduit-agent/deepseek";
+import { checkWalletLimit, recordWalletMessage } from "@/conduit-backend/rateLimit";
 
 const MAX_HISTORY = 12;
 const WALLET_RE = /^0x[a-fA-F0-9]{40}$/;

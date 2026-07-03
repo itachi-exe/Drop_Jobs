@@ -21,18 +21,18 @@ for which key powers what and why they're split across two providers.
 
 ## Architecture
 
-Four layers, in `lib/` + `app/api/`:
+Four layers, in `conduit-frontend/`, `conduit-backend/`, `conduit-agent/` + `app/api/`:
 
-1. **Data layer** (`lib/mantle.js`, `lib/defillama.js`, `lib/snapshot.js`)
-   — `lib/mantle.js` reads Mantle mainnet directly over RPC via `viem`
+1. **Data layer** (`conduit-backend/mantle.js`, `conduit-backend/defillama.js`, `conduit-backend/snapshot.js`)
+   — `conduit-backend/mantle.js` reads Mantle mainnet directly over RPC via `viem`
    (chain ID 5000, public endpoint, no key needed): latest block number,
-   timestamp, gas price. `lib/defillama.js` pulls real chain-level Mantle
-   TVL history and, for each protocol in `lib/protocols.js`, its real
+   timestamp, gas price. `conduit-backend/defillama.js` pulls real chain-level Mantle
+   TVL history and, for each protocol in `conduit-backend/protocols.js`, its real
    **per-chain** historical TVL — not DefiLlama's top-level `change_7d`,
    which is computed across a protocol's entire multichain footprint and
    would misrepresent Mantle-specific health for something like a
-   multichain lending market. `lib/snapshot.js` composes these into one
-   schema, cached 60s in-memory (`lib/cache.js`) so repeat loads are fast
+   multichain lending market. `conduit-backend/snapshot.js` composes these into one
+   schema, cached 60s in-memory (`conduit-backend/cache.js`) so repeat loads are fast
    without hammering the upstream APIs on every request.
 
    Tracked protocols are six real, near-native (≤2 chain) Mantle protocols
@@ -40,7 +40,7 @@ Four layers, in `lib/` + `app/api/`:
    registry: Merchant Moe, Agni Finance, Fluxion Network (Dexs), INIT
    Capital, Lendle (Lending), and Mantle Index Four Fund (RWA).
 
-2. **Signal layer** (`lib/signals.js`) — for each protocol, computes the 7d
+2. **Signal layer** (`conduit-backend/signals.js`) — for each protocol, computes the 7d
    TVL delta and scores it by `magnitude × unusualness`, where unusualness
    is that delta measured against the protocol's *own* recent daily
    volatility (stdev of daily % returns from its live 90-day series, scaled
@@ -51,9 +51,9 @@ Four layers, in `lib/` + `app/api/`:
    actively deployed, RWA counts as passively held) and net 7d capital flow
    across the tracked set.
 
-3. **Agent layer** (`lib/agent.js`, `lib/deepseek.js`,
+3. **Agent layer** (`conduit-agent/agent.js`, `conduit-agent/deepseek.js`,
    `app/api/brief/route.js`) — takes the live ranked signals and calls
-   **DeepSeek** (`deepseek-v4-flash`, non-thinking mode — see `lib/deepseek.js`)
+   **DeepSeek** (`deepseek-v4-flash`, non-thinking mode — see `conduit-agent/deepseek.js`)
    at request time to write the brief. Three brief types: ecosystem summary,
    single-sentence signal interpretation, and a 3-section per-asset brief
    (what's happening / why it matters / what to watch). If DeepSeek fails or
@@ -77,17 +77,17 @@ Four layers, in `lib/` + `app/api/`:
    skill and didn't find one as of this build (2026-07-02) — only an
    unrelated third-party "Mantle AI" product and the Turing Test
    Hackathon's Byreal Skills CLI for trading agents, neither of which fits
-   this use case. `callAgentSkill()` in `lib/agent.js` is the single,
+   this use case. `callAgentSkill()` in `conduit-agent/agent.js` is the single,
    isolated call site — swap its body for the real thing once
    credentials/docs exist, nothing else needs to change.
 
-4. **Surface layer** (`app/page.jsx` + `components/`) — a client component
+4. **Surface layer** (`app/page.jsx` + `conduit-frontend/components/`) — a client component
    that fetches `/api/snapshot` and `/api/signal` on mount, then fires the
    agent calls once live data is in. Loading state is skeleton shimmer, not
    spinners; errors are shown inline, not swallowed.
 
-**Chat** (`components/ResearchChat.jsx`, `app/api/chat/route.js`,
-`lib/agent.js`'s `CHAT_TOOLS`/`runTool`) — a real agentic research
+**Chat** (`conduit-frontend/components/ResearchChat.jsx`, `app/api/chat/route.js`,
+`conduit-agent/agent.js`'s `CHAT_TOOLS`/`runTool`) — a real agentic research
 assistant, not a single stuffed-context completion. Reachable via "Open
 Chat" in the nav or the hero's live brief card. Every turn runs an actual
 tool-use loop (`app/api/chat/route.js`, capped at 4 rounds):
@@ -130,7 +130,7 @@ note appended to the reply, not hidden and not presented as an error. Only
 if both providers are unreachable does the chat show a calm note that it
 can't answer right now.
 
-`mockData`-shaped fallback (`lib/fallbackData.js`) is used **only** if a
+`mockData`-shaped fallback (`conduit-backend/fallbackData.js`) is used **only** if a
 live snapshot fetch fails and there's no stale cache to serve instead — the
 response is tagged `source: "fallback"` and the UI shows a visible banner.
 Default path is always live.
@@ -146,9 +146,9 @@ force a reconnect.
 
 Each wallet address is capped at 10 chat messages per day. `POST /api/chat`
 requires a `wallet` field (validated as a `0x`-prefixed 40-hex-char address)
-and returns `401` without one. `lib/rateLimit.js` tracks a per-wallet,
+and returns `401` without one. `conduit-backend/rateLimit.js` tracks a per-wallet,
 per-UTC-day counter in memory (same single-process tradeoff as
-`lib/cache.js` — resets on server restart, not shared across serverless
+`conduit-backend/cache.js` — resets on server restart, not shared across serverless
 instances) and the route returns `429` once a wallet hits the cap for the
 day; the remaining count comes back on every response via the
 `X-Messages-Remaining` header and is shown live in the chat header.
@@ -159,7 +159,7 @@ rate-limit a free feature, not gate anything of value.
 
 ## Terminal CLI
 
-The same agent (`lib/agent.js`'s `runChatTurn` — real tool-calling, real
+The same agent (`conduit-agent/agent.js`'s `runChatTurn` — real tool-calling, real
 Mantle data, Claude with DeepSeek fallback), in a terminal instead of a
 browser:
 
@@ -173,7 +173,7 @@ or, from a checkout of this repo:
 npm run cli
 ```
 
-`cli/conduit.js` is a thin terminal wrapper around the exact same shared
+`conduit-agent/cli/conduit.js` is a thin terminal wrapper around the exact same shared
 engine the web chat uses — same tools, same fallback behavior, same live
 Mantle RPC + DefiLlama data fetched fresh at startup. It reads
 `ANTHROPIC_API_KEY`/`DEEPSEEK_API_KEY` from the environment or a
@@ -186,7 +186,7 @@ issue.
 
 ## LLM Skill
 
-`skill/conduit-mantle/` is a portable, dependency-free skill package (zipped
+`conduit-agent/skill/conduit-mantle/` is a portable, dependency-free skill package (zipped
 for download at `public/downloads/conduit-mantle-skill.zip`, linked from the
 dashboard). It ports the read-only data half of the pipeline — chain
 heartbeat, TVL snapshot, signal ranking, composability, protocol search/detail

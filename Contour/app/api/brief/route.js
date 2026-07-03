@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { getSnapshot } from "@/lib/snapshot";
-import { rankSignals, computeComposability, computeNetFlow7d } from "@/lib/signals";
-import { generateEcosystemBrief, generateSignalBrief, generateAssetBrief, isClaudeConfigured } from "@/lib/agent";
-import { isDeepSeekConfigured, formatDeepSeekError } from "@/lib/deepseek";
+import { getSnapshot } from "@/conduit-backend/snapshot";
+import { rankSignals, computeComposability, computeNetFlow7d } from "@/conduit-backend/signals";
+import { generateEcosystemBrief, generateSignalBrief, generateAssetBrief, isClaudeConfigured } from "@/conduit-agent/agent";
+import { isDeepSeekConfigured, formatDeepSeekError } from "@/conduit-agent/deepseek";
 
 export async function POST(request) {
   if (!isDeepSeekConfigured() && !isClaudeConfigured()) {

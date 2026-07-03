@@ -1,6 +1,6 @@
 "use client";
 
-import { useTypewriter } from "../lib/useTypewriter";
+import { useTypewriter } from "../hooks/useTypewriter";
 
 export default function TypedText({ text, className }) {
   const shown = useTypewriter(text);

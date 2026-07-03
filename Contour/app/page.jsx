@@ -1,19 +1,19 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import NavBar from "@/components/NavBar";
-import Hero from "@/components/Hero";
-import MetricCard from "@/components/MetricCard";
-import CompositionRatio from "@/components/CompositionRatio";
-import AgentBrief from "@/components/AgentBrief";
-import SignalCard from "@/components/SignalCard";
-import AssetPanel from "@/components/AssetPanel";
-import StatsRow from "@/components/StatsRow";
-import Footer from "@/components/Footer";
-import ResearchChat from "@/components/ResearchChat";
-import CopyCommand from "@/components/CopyCommand";
-import Docs from "@/components/Docs";
-import { formatUsd, formatSignedUsd, formatPct, formatTimestamp } from "@/lib/format";
+import NavBar from "@/conduit-frontend/components/NavBar";
+import Hero from "@/conduit-frontend/components/Hero";
+import MetricCard from "@/conduit-frontend/components/MetricCard";
+import CompositionRatio from "@/conduit-frontend/components/CompositionRatio";
+import AgentBrief from "@/conduit-frontend/components/AgentBrief";
+import SignalCard from "@/conduit-frontend/components/SignalCard";
+import AssetPanel from "@/conduit-frontend/components/AssetPanel";
+import StatsRow from "@/conduit-frontend/components/StatsRow";
+import Footer from "@/conduit-frontend/components/Footer";
+import ResearchChat from "@/conduit-frontend/components/ResearchChat";
+import CopyCommand from "@/conduit-frontend/components/CopyCommand";
+import Docs from "@/conduit-frontend/components/Docs";
+import { formatUsd, formatSignedUsd, formatPct, formatTimestamp } from "@/shared/format";
 
 const HOW_IT_WORKS_STEPS = [
   {

@@ -1,4 +1,4 @@
-import { formatUsd, formatPct } from "../lib/format";
+import { formatUsd, formatPct } from "@/shared/format";
 import ProtocolLogo from "./ProtocolLogo";
 
 export default function ProtocolList({ protocols, selectedId, onSelect }) {

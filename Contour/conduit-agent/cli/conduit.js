@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-// Same real agent as the web chat (lib/agent.js's runChatTurn — Claude with
+// Same real agent as the web chat (conduit-agent/agent.js's runChatTurn — Claude with
 // live tool-calling + web_search, falling back to DeepSeek if Claude is
 // unavailable), just talking to a terminal instead of a browser. No mock
 // data, no canned answers: every number comes from a live Mantle RPC call
@@ -12,20 +12,21 @@ import path from "node:path";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { getSnapshot } from "../lib/snapshot.js";
-import { rankSignals, computeComposability, computeNetFlow7d } from "../lib/signals.js";
-import { runChatTurn, pickResearchLabel, isClaudeConfigured } from "../lib/agent.js";
-import { isDeepSeekConfigured } from "../lib/deepseek.js";
-import { formatUsd, formatPct } from "../lib/format.js";
+import { getSnapshot } from "../../conduit-backend/snapshot.js";
+import { rankSignals, computeComposability, computeNetFlow7d } from "../../conduit-backend/signals.js";
+import { runChatTurn, pickResearchLabel, isClaudeConfigured } from "../agent.js";
+import { isDeepSeekConfigured } from "../deepseek.js";
+import { formatUsd, formatPct } from "../../shared/format.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // Minimal .env / .env.local loader so `npx conduit-agent` works standalone,
 // without Next.js's automatic env loading. Checks the current directory
 // first (so running it inside a checkout with your own .env.local works),
-// then falls back to this package's own directory.
+// then falls back to this package's own root directory (two levels up from
+// conduit-agent/cli/, where package.json and .env.local actually live).
 function loadDotEnv(filename) {
-  for (const dir of [process.cwd(), path.join(__dirname, "..")]) {
+  for (const dir of [process.cwd(), path.join(__dirname, "..", "..")]) {
     const filePath = path.join(dir, filename);
     if (!fs.existsSync(filePath)) continue;
     for (const line of fs.readFileSync(filePath, "utf8").split("\n")) {

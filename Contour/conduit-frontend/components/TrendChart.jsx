@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from "react";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
-import { formatUsd, formatShortDate } from "../lib/format";
+import { formatUsd, formatShortDate } from "@/shared/format";
 
 const RANGES = [
   { id: "7d", label: "7D", days: 7 },

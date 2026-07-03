@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { getSnapshot } from "@/lib/snapshot";
-import { rankSignals, computeComposability, computeNetFlow7d } from "@/lib/signals";
+import { getSnapshot } from "@/conduit-backend/snapshot";
+import { rankSignals, computeComposability, computeNetFlow7d } from "@/conduit-backend/signals";
 
 export async function GET() {
   const snapshot = await getSnapshot();

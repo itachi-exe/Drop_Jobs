@@ -1,8 +1,8 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { getSnapshot } from "./snapshot.js";
-import { rankSignals, computeComposability, computeNetFlow7d } from "./signals.js";
-import { getChainHeartbeat } from "./mantle.js";
-import { searchMantleProtocols, getProtocolDetail } from "./defillama.js";
+import { getSnapshot } from "../conduit-backend/snapshot.js";
+import { rankSignals, computeComposability, computeNetFlow7d } from "../conduit-backend/signals.js";
+import { getChainHeartbeat } from "../conduit-backend/mantle.js";
+import { searchMantleProtocols, getProtocolDetail } from "../conduit-backend/defillama.js";
 import { callDeepSeek, isDeepSeekConfigured } from "./deepseek.js";
 
 // Interpretation layer. Every brief below is generated at runtime by a real

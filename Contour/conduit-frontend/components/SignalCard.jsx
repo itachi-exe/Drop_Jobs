@@ -1,4 +1,4 @@
-import { formatPct, formatSignedUsd } from "../lib/format";
+import { formatPct, formatSignedUsd } from "@/shared/format";
 import TypedText from "./TypedText";
 
 export default function SignalCard({ signal, interpretation, interpretationStatus, onView, loading }) {
