@@ -153,7 +153,7 @@ export default function Page() {
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
-    if (view === "asset") setView("landing");
+    if (view !== "landing") setView("landing");
     setPendingScroll(target);
   }
 
