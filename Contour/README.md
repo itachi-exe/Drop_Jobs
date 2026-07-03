@@ -135,6 +135,28 @@ live snapshot fetch fails and there's no stale cache to serve instead — the
 response is tagged `source: "fallback"` and the UI shows a visible banner.
 Default path is always live.
 
+## Wallet gate & rate limit
+
+The chat requires a connected wallet before it'll send anything. It talks
+directly to `window.ethereum` (any injected, EIP-1193 wallet — MetaMask,
+Rabby, OKX, etc.), no WalletConnect/RainbowKit dependency: `eth_requestAccounts`
+on connect, an `accountsChanged` listener to stay in sync if the user switches
+accounts, and the address persisted in `localStorage` so a refresh doesn't
+force a reconnect.
+
+Each wallet address is capped at 10 chat messages per day. `POST /api/chat`
+requires a `wallet` field (validated as a `0x`-prefixed 40-hex-char address)
+and returns `401` without one. `lib/rateLimit.js` tracks a per-wallet,
+per-UTC-day counter in memory (same single-process tradeoff as
+`lib/cache.js` — resets on server restart, not shared across serverless
+instances) and the route returns `429` once a wallet hits the cap for the
+day; the remaining count comes back on every response via the
+`X-Messages-Remaining` header and is shown live in the chat header.
+
+This is an address-based cap, not wallet-ownership verification — there's no
+signature check tying a request to the connecting wallet, so it's meant to
+rate-limit a free feature, not gate anything of value.
+
 ## Terminal CLI
 
 The same agent (`lib/agent.js`'s `runChatTurn` — real tool-calling, real
