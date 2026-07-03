@@ -30,11 +30,24 @@ function getClient() {
   return new Anthropic({ apiKey });
 }
 
-async function callAgentSkill({ system, prompt }) {
-  return callDeepSeek({ system, prompt });
+// The UI applies its own typography (italics, section labels, etc.), so a
+// model that wraps its answer in *markdown emphasis* or **bold** ends up
+// showing literal asterisks on screen. Strip it defensively in case the
+// system prompt's instruction doesn't fully land.
+function stripMarkdown(text) {
+  return text
+    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replace(/\*(.+?)\*/g, "$1")
+    .replace(/`(.+?)`/g, "$1")
+    .trim();
 }
 
-const ANALYST_SYSTEM_PROMPT = `You are Conduit, an onchain research agent for the Mantle network. You write like a sharp analyst: plain English, specific numbers, no hedging filler, no "as an AI" disclaimers. You are given real, live-computed data (chain TVL, protocol TVL deltas, a composability methodology, a signal ranking) and must interpret it, not restate it. Never invent numbers that aren't in the provided data.`;
+async function callAgentSkill({ system, prompt }) {
+  const text = await callDeepSeek({ system, prompt });
+  return stripMarkdown(text);
+}
+
+const ANALYST_SYSTEM_PROMPT = `You are Conduit, an onchain research agent for the Mantle network. You write like a sharp analyst: plain English, specific numbers, no hedging filler, no "as an AI" disclaimers. You are given real, live-computed data (chain TVL, protocol TVL deltas, a composability methodology, a signal ranking) and must interpret it, not restate it. Never invent numbers that aren't in the provided data. Write plain prose only — no markdown (no *asterisks*, no **bold**, no backticks, no bullet lists); the UI applies its own typography.`;
 
 export async function generateEcosystemBrief({ ecosystem, composability, netFlow, topSignal }) {
   const prompt = `Live Mantle ecosystem snapshot:
