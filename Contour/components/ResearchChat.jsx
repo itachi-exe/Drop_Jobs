@@ -44,6 +44,13 @@ function MessageContent({ content }) {
             </div>
           );
         }
+        if (line.startsWith("ℹ")) {
+          return (
+            <div key={i} className="mt-2 border-t border-hairline pt-2 font-mono text-[12px] text-paper-faint">
+              {line}
+            </div>
+          );
+        }
         if (line.trim() === "**Sources:**") {
           return (
             <div key={i} className="mt-3 font-mono text-[11px] uppercase tracking-wider text-paper-faint">
@@ -88,11 +95,7 @@ function Bubble({ message }) {
         )}
         <div
           className={`rounded-2xl px-4 py-3 ${
-            isUser
-              ? "bg-paper text-ink"
-              : message.errored
-                ? "border border-danger/30 bg-danger/10 text-paper-dim"
-                : "border border-hairline bg-panel text-paper-dim"
+            isUser ? "bg-paper text-ink" : "border border-hairline bg-panel text-paper-dim"
           }`}
         >
           {message.content ? (
@@ -141,7 +144,7 @@ export default function ResearchChat({ onBack, suggestedPrompts }) {
         const errMessage = errJson?.message || `Chat request failed (${res.status}).`;
         setMessages((prev) => {
           const next = [...prev];
-          next[next.length - 1] = { role: "assistant", content: `⚠ ${errMessage}`, errored: true };
+          next[next.length - 1] = { role: "assistant", content: `ℹ ${errMessage}` };
           return next;
         });
         return;
@@ -171,7 +174,7 @@ export default function ResearchChat({ onBack, suggestedPrompts }) {
     } catch (err) {
       setMessages((prev) => {
         const next = [...prev];
-        next[next.length - 1] = { role: "assistant", content: `⚠ ${String(err?.message ?? err)}`, errored: true };
+        next[next.length - 1] = { role: "assistant", content: `ℹ ${String(err?.message ?? err)}` };
         return next;
       });
     } finally {

@@ -20,25 +20,24 @@ export function isDeepSeekConfigured() {
   return Boolean(getApiKey());
 }
 
-export async function callDeepSeek({ system, prompt }) {
+export async function callDeepSeek({ system, prompt, messages, maxTokens = 500 }) {
   const apiKey = getApiKey();
   if (!apiKey) {
     throw Object.assign(new Error("DEEPSEEK_API_KEY not configured"), { code: "NO_LLM_KEY" });
   }
+
+  const chatMessages = messages ?? [{ role: "user", content: prompt }];
 
   const res = await fetch(DEEPSEEK_URL, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({
       model: MODEL,
-      messages: [
-        { role: "system", content: system },
-        { role: "user", content: prompt },
-      ],
-      max_tokens: 500,
-      // Briefs are short, structured summaries of numbers already computed
-      // upstream — no multi-step reasoning needed, so skip thinking mode's
-      // extra latency and token cost.
+      messages: [{ role: "system", content: system }, ...chatMessages],
+      max_tokens: maxTokens,
+      // Briefs and fallback chat replies are short, direct answers, not
+      // multi-step reasoning tasks, so skip thinking mode's extra latency
+      // and token cost.
       thinking: { type: "disabled" },
     }),
     signal: AbortSignal.timeout(15000),

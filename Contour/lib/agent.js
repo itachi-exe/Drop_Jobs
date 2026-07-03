@@ -45,9 +45,30 @@ export function cleanAgentText(text) {
     .trim();
 }
 
+// Briefs run on DeepSeek by default (cheap, high-frequency). If DeepSeek is
+// down or misconfigured, fall back to Claude rather than surfacing an
+// error — a slightly more expensive call beats a broken dashboard. Only if
+// both are unavailable does this actually throw.
 async function callAgentSkill({ system, prompt }) {
-  const text = await callDeepSeek({ system, prompt });
-  return cleanAgentText(text);
+  try {
+    const text = await callDeepSeek({ system, prompt });
+    return cleanAgentText(text);
+  } catch (deepSeekErr) {
+    const client = getClient();
+    if (!client) throw deepSeekErr;
+    try {
+      const message = await client.messages.create({
+        model: MODEL,
+        max_tokens: 500,
+        system,
+        messages: [{ role: "user", content: prompt }],
+      });
+      const text = message.content.find((block) => block.type === "text")?.text ?? "";
+      return cleanAgentText(text);
+    } catch {
+      throw Object.assign(new Error("Neither DeepSeek nor Claude is reachable right now."), { code: "ALL_PROVIDERS_DOWN" });
+    }
+  }
 }
 
 const ANALYST_SYSTEM_PROMPT = `You are Conduit, an onchain research agent for the Mantle network. You write like a sharp analyst: plain English, specific numbers, no hedging filler, no "as an AI" disclaimers. You are given real, live-computed data (chain TVL, protocol TVL deltas, a composability methodology, a signal ranking) and must interpret it, not restate it. Never invent numbers that aren't in the provided data. Write plain prose only: no markdown (no asterisks, no bold, no backticks, no bullet lists) and no em-dashes or en-dashes as punctuation; use periods and commas instead. The UI applies its own typography.`;
@@ -178,6 +199,16 @@ Rules:
 ${buildResearchContext(context)}`;
 }
 
+// Used when Claude is unavailable for chat and the turn falls back to
+// DeepSeek. No tools/web_search in this mode (those are Claude/Anthropic-
+// specific), so the model answers directly from the live snapshot below
+// rather than pretending it can look anything else up.
+export function buildFallbackChatSystemPrompt(context) {
+  return `You are the Conduit research agent for Mantle, talking directly with a researcher in a chat interface. You do not have live tools or web search available right now. Answer using ONLY the live data block below. If asked about a Mantle protocol not listed, or anything that would need a live web search, say plainly that's not available in this mode rather than guessing. Write like a sharp analyst: direct, specific, no filler, no "as an AI" disclaimers, no markdown, no em-dashes or en-dashes as punctuation. Keep answers to 2-5 sentences unless the question genuinely needs more.
+
+${buildResearchContext(context)}`;
+}
+
 const WEB_SEARCH_TOOL = { type: "web_search_20250305", name: "web_search", max_uses: 3 };
 
 export const CHAT_TOOLS = [
@@ -288,18 +319,4 @@ export function createChatStream({ system, messages, tools = CHAT_TOOLS }) {
     messages,
     tools,
   });
-}
-
-// Anthropic SDK errors carry a `.status` and a parsed `.error.error` body;
-// surface a clean, honest one-liner instead of the raw JSON blob.
-// Claude-specific error formatting, for the research chat.
-export function formatClaudeError(err) {
-  const reason = err?.error?.error?.message ?? err?.message ?? String(err);
-  if (err?.status === 401 || /invalid x-api-key|authentication/i.test(reason)) {
-    return "Agent call failed: invalid or missing ANTHROPIC_API_KEY.";
-  }
-  if (err?.status === 429) {
-    return "Agent call failed: rate limited by the LLM provider. Try again shortly.";
-  }
-  return `Agent call failed: ${reason}`;
 }

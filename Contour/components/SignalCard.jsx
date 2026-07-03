@@ -38,7 +38,7 @@ export default function SignalCard({ signal, interpretation, interpretationStatu
             </div>
           )}
           {interpretationStatus === "error" && (
-            <p className="mt-4 max-w-2xl font-mono text-[13px] text-paper-faint">⚠ {interpretation}</p>
+            <p className="mt-4 max-w-2xl font-mono text-[13px] text-paper-faint">{interpretation}</p>
           )}
           {interpretationStatus === "ready" && (
             <p className="mt-4 max-w-2xl text-[16px] italic leading-relaxed text-paper-dim">

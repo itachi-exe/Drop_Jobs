@@ -56,10 +56,12 @@ Four layers, in `lib/` + `app/api/`:
    **DeepSeek** (`deepseek-v4-flash`, non-thinking mode — see `lib/deepseek.js`)
    at request time to write the brief. Three brief types: ecosystem summary,
    single-sentence signal interpretation, and a 3-section per-asset brief
-   (what's happening / why it matters / what to watch). If
-   `DEEPSEEK_API_KEY` is missing or the call fails, the API returns a real
-   error and the UI shows it honestly (`⚠ Agent call failed: ...`) — it
-   never substitutes fake copy.
+   (what's happening / why it matters / what to watch). If DeepSeek fails or
+   `DEEPSEEK_API_KEY` is missing, it falls back to Claude rather than
+   showing an error, and vice versa for chat (see below) — only if *both*
+   providers are unreachable does the UI show a (calm, non-alarming) note
+   that nothing could be generated. Numbers themselves are never faked
+   either way.
 
    **Why DeepSeek here and Claude for chat:** briefs are high-frequency
    (every dashboard load, every asset click) and low-complexity — no tools,
@@ -116,10 +118,17 @@ server-side and appended as a clickable **Sources** list at the end of the
 answer. Each reply also gets a topic label (e.g. "Agni Finance",
 "Composability", "Signal") determined deterministically by matching the
 question against the real protocol registry — not asked of the LLM — so it
-can't drift from what the answer is actually grounded in. If a tool call or
-the model call itself fails (missing/invalid key, rate limit, etc.), the
-error is appended into the stream as visible text and rendered as an inline
-error bubble; there is no fallback canned response.
+can't drift from what the answer is actually grounded in.
+
+**Fallback:** if Claude is unavailable (missing key, rate limit, etc.) and
+nothing has streamed yet for that turn, the request retries on DeepSeek
+instead of erroring — a real, still-live-data-grounded answer, just without
+tool-calling or web_search (DeepSeek doesn't have Anthropic's hosted search
+tool, so that mode answers directly from the snapshot already known at the
+start of the conversation). This is disclosed with a quiet, non-alarming
+note appended to the reply, not hidden and not presented as an error. Only
+if both providers are unreachable does the chat show a calm note that it
+can't answer right now.
 
 `mockData`-shaped fallback (`lib/fallbackData.js`) is used **only** if a
 live snapshot fetch fails and there's no stale cache to serve instead — the
@@ -135,10 +144,11 @@ Default path is always live.
 - `POST /api/brief` — `{ type: "ecosystem" | "signal" | "asset", slug? }`
   → calls the LLM live, returns the generated text.
 - `POST /api/chat` — `{ messages: [{ role, content }, ...] }` → runs a real
-  agentic tool-use loop (web search + live Mantle data tools, see above)
-  and streams the reply as plain text, with visible tool-call status lines
-  and a Sources list appended. Response header `X-Research-Label` carries
-  the deterministic topic label for the turn.
+  agentic tool-use loop (web search + live Mantle data tools, see above) on
+  Claude, falling back to a plain DeepSeek call if Claude is unavailable.
+  Streams the reply as plain text, with visible tool-call status lines and
+  a Sources list appended. Response header `X-Research-Label` carries the
+  deterministic topic label for the turn.
 
 ## Stack
 

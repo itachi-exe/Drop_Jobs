@@ -2,12 +2,14 @@ import { getSnapshot } from "@/lib/snapshot";
 import { rankSignals, computeComposability, computeNetFlow7d } from "@/lib/signals";
 import {
   buildChatSystemPrompt,
+  buildFallbackChatSystemPrompt,
   pickResearchLabel,
   createChatStream,
   runTool,
   isClaudeConfigured,
-  formatClaudeError,
+  cleanAgentText,
 } from "@/lib/agent";
+import { callDeepSeek, isDeepSeekConfigured } from "@/lib/deepseek";
 
 const MAX_HISTORY = 12;
 const MAX_TOOL_ROUNDS = 4;
@@ -55,8 +57,8 @@ function collectSourcesFromToolResult(name, result, sources) {
 }
 
 export async function POST(request) {
-  if (!isClaudeConfigured()) {
-    return jsonError(503, "agent_not_configured", "ANTHROPIC_API_KEY is not set — the chat agent has no credentials.");
+  if (!isClaudeConfigured() && !isDeepSeekConfigured()) {
+    return jsonError(503, "agent_not_configured", "No LLM provider is configured (ANTHROPIC_API_KEY or DEEPSEEK_API_KEY).");
   }
 
   let body;
@@ -80,18 +82,47 @@ export async function POST(request) {
   const netFlow = computeNetFlow7d(snapshot.protocols);
 
   const label = pickResearchLabel(lastUserMessage?.content, snapshot.protocols);
-  const system = buildChatSystemPrompt({ ecosystem: snapshot.ecosystem, protocols: snapshot.protocols, signals, composability, netFlow });
+  const context = { ecosystem: snapshot.ecosystem, protocols: snapshot.protocols, signals, composability, netFlow };
+  const system = buildChatSystemPrompt(context);
 
   const encoder = new TextEncoder();
   let currentStream = null;
 
   const stream = new ReadableStream({
     async start(controller) {
-      const enqueue = (text) => controller.enqueue(encoder.encode(text));
+      let bytesSent = false;
+      const enqueue = (text) => {
+        if (!text) return;
+        bytesSent = true;
+        controller.enqueue(encoder.encode(text));
+      };
       const sources = new Map();
-      let conversation = trimmed;
+
+      // DeepSeek has no tools/web_search of its own here (those are
+      // Anthropic-specific), so the fallback answers directly from the live
+      // snapshot instead of pretending to search or look anything else up.
+      // This is a real, working, live-data-grounded answer, just without
+      // Claude's tool-calling — not an error, so it's presented as a quiet
+      // note rather than a warning.
+      async function runDeepSeekFallback() {
+        const text = await callDeepSeek({
+          system: buildFallbackChatSystemPrompt(context),
+          messages: trimmed,
+          maxTokens: 700,
+        });
+        enqueue(cleanAgentText(text));
+        enqueue("\n\nℹ Answered by DeepSeek since Claude was unavailable. No live web search or tool calls in this mode.");
+      }
 
       try {
+        if (!isClaudeConfigured()) {
+          await runDeepSeekFallback();
+          controller.close();
+          return;
+        }
+
+        let conversation = trimmed;
+
         for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
           currentStream = createChatStream({ system, messages: conversation });
 
@@ -138,8 +169,22 @@ export async function POST(request) {
         }
 
         controller.close();
-      } catch (err) {
-        enqueue(`\n\n⚠ ${formatClaudeError(err)}`);
+      } catch {
+        // Claude failed mid-request. If nothing has reached the client yet
+        // for this turn, it's safe to retry the whole thing on DeepSeek
+        // instead of showing an error. If partial content already streamed,
+        // restarting would look like two conflicting answers, so in that
+        // rare case fall through to a plain note instead of pretending.
+        if (!bytesSent && isDeepSeekConfigured()) {
+          try {
+            await runDeepSeekFallback();
+            controller.close();
+            return;
+          } catch {
+            // both providers failed this turn — fall through to the note below
+          }
+        }
+        enqueue(bytesSent ? "\n\nℹ The rest of this answer could not be completed." : "ℹ Conduit's chat agent is not reachable right now.");
         controller.close();
       }
     },

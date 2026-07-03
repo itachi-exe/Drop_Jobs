@@ -34,7 +34,7 @@ export default function AgentBrief({
           <div className="skeleton h-4 w-4/5 rounded" />
         </div>
       ) : error ? (
-        <p className="mt-4 max-w-3xl font-mono text-[13px] leading-relaxed text-paper-faint">⚠ {error}</p>
+        <p className="mt-4 max-w-3xl font-mono text-[13px] leading-relaxed text-paper-faint">{error}</p>
       ) : (
         <>
           {text && (
@@ -53,7 +53,7 @@ export default function AgentBrief({
               ))}
               {conclusionStatus === "loading" && <div className="skeleton mt-3 h-4 w-4/5 rounded" />}
               {conclusionStatus === "error" && (
-                <div className="mt-3 text-paper-faint">⚠ {conclusion}</div>
+                <div className="mt-3 text-paper-faint">{conclusion}</div>
               )}
               {conclusionStatus === "ready" && (
                 <div className="mt-3 text-paper">

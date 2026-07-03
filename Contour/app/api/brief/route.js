@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { getSnapshot } from "@/lib/snapshot";
 import { rankSignals, computeComposability, computeNetFlow7d } from "@/lib/signals";
-import { generateEcosystemBrief, generateSignalBrief, generateAssetBrief } from "@/lib/agent";
+import { generateEcosystemBrief, generateSignalBrief, generateAssetBrief, isClaudeConfigured } from "@/lib/agent";
 import { isDeepSeekConfigured, formatDeepSeekError } from "@/lib/deepseek";
 
 export async function POST(request) {
-  if (!isDeepSeekConfigured()) {
+  if (!isDeepSeekConfigured() && !isClaudeConfigured()) {
     return NextResponse.json(
-      { error: "agent_not_configured", message: "DEEPSEEK_API_KEY is not set — the brief engine is wired but has no credentials." },
+      { error: "agent_not_configured", message: "No LLM provider is configured (DEEPSEEK_API_KEY or ANTHROPIC_API_KEY)." },
       { status: 503 }
     );
   }
@@ -53,9 +53,7 @@ export async function POST(request) {
 
     return NextResponse.json({ error: "bad_request", message: "type must be ecosystem | signal | asset" }, { status: 400 });
   } catch (err) {
-    return NextResponse.json(
-      { error: "agent_call_failed", message: formatDeepSeekError(err) },
-      { status: 502 }
-    );
+    const message = err?.code === "ALL_PROVIDERS_DOWN" ? err.message : formatDeepSeekError(err);
+    return NextResponse.json({ error: "agent_call_failed", message }, { status: 502 });
   }
 }
