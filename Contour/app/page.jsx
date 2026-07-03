@@ -220,7 +220,7 @@ export default function Page() {
                 Same agent, in your terminal.
               </h2>
               <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-paper-dim">
-                Real tool-calling, real Mantle data, real web search when Claude needs it. No browser required.
+                Real tool-calling, real Mantle data, real web search when the agent needs it. No browser required.
               </p>
               <div className="mt-6 max-w-md">
                 <CopyCommand command="npx conduit-mantle" />
@@ -229,11 +229,11 @@ export default function Page() {
               <div className="mt-10 max-w-xl border-t border-hairline pt-8">
                 <span className="font-mono text-[11px] uppercase tracking-wider text-paper-faint">Skill</span>
                 <h3 className="mt-2 text-xl font-semibold tracking-tight text-paper">
-                  Or give your own LLM the skill.
+                  Give any LLM the skill.
                 </h3>
                 <p className="mt-3 text-[15px] leading-relaxed text-paper-dim">
-                  A self-contained skill package — no npm install, no API key, just Node 18+.
-                  Upload it to Claude as a Skill, or drop it into any agent that can run a
+                  A self-contained skill package, no npm install, no API key, just Node 18+.
+                  Upload it to your LLM as a skill, or drop it into any agent that can run a
                   script, and it can pull live Mantle data mid-conversation.
                 </p>
                 <a
