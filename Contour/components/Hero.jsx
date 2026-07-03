@@ -10,7 +10,7 @@ export default function Hero({ onOpenDashboard, onHowItWorks, onOpenChat, brief 
       <div className="relative mx-auto grid max-w-6xl grid-cols-[1.1fr_0.9fr] items-center gap-16 px-8 pb-28 pt-24">
         <div>
           <span className="inline-flex items-center gap-2 rounded-full border border-hairline-strong px-3 py-1 font-mono text-[11px] uppercase tracking-wider text-paper-dim">
-            Track 2 · Mantle Research Challenge
+            Research made easier, now live on Mantle
           </span>
 
           <h1 className="text-balance mt-7 text-[64px] font-semibold leading-[1.03] tracking-[-0.03em] text-paper">
