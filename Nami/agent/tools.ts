@@ -3,10 +3,18 @@
  * writes (logging/closing trades) only stage a pending action — the bot
  * shows itachi a Confirm/Discard button and executes on Confirm.
  */
-import { betaTool } from "@anthropic-ai/sdk/helpers/beta/json-schema";
 import { getDoc, searchKnowledge } from "./knowledge";
 
 export const NAMI_API = process.env.NAMI_API ?? "http://localhost:3777";
+
+/** Provider-neutral tool: JSON-schema args + an executor. Adapted per engine in llm.ts. */
+export interface AgentTool {
+  name: string;
+  description: string;
+  schema: Record<string, unknown>;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  run: (input: any) => Promise<string>;
+}
 
 export interface PendingAction {
   kind: "create" | "close";
@@ -29,11 +37,11 @@ function clip(text: string, max: number): string {
 }
 
 export function buildTools(chatId: number) {
-  const searchStrategy = betaTool({
+  const searchStrategy: AgentTool = {
     name: "search_strategy_knowledge",
     description:
       "Search itachi's strategy knowledge base (the full free TTrades education library: fractal model, CISD, daily bias, weekly profiles, SMT, liquidity, order blocks, protected swings, T-Spot, kill zones, projections...). ALWAYS use this before making claims about how the TTrades methodology works, and when reviewing a trade against the strategy rules.",
-    inputSchema: {
+    schema: {
       type: "object" as const,
       properties: {
         query: {
@@ -50,13 +58,13 @@ export function buildTools(chatId: number) {
         .map((d) => `## ${d.title} (slug: ${d.slug})\n${clip(d.content, 5000)}`)
         .join("\n\n---\n\n");
     },
-  });
+  };
 
-  const readArticle = betaTool({
+  const readArticle: AgentTool = {
     name: "read_strategy_article",
     description:
       "Read one full article from the strategy knowledge base by its slug (slugs appear in the knowledge index and in search results).",
-    inputSchema: {
+    schema: {
       type: "object" as const,
       properties: {
         slug: { type: "string" as const, description: "Article slug, e.g. 'understanding-the-change-in-state-of-delivery-cisd'" },
@@ -67,13 +75,13 @@ export function buildTools(chatId: number) {
       const doc = getDoc(input.slug);
       return doc ? clip(`# ${doc.title}\n\n${doc.content}`, 14000) : `No article with slug '${input.slug}'.`;
     },
-  });
+  };
 
-  const getStats = betaTool({
+  const getStats: AgentTool = {
     name: "get_stats",
     description:
       "Get itachi's aggregate trading stats from Nami for a date range: net PnL, win rate, profit factor, streaks, drawdown, WaveScore, per-symbol/strategy/weekday/hour breakdowns, equity curve.",
-    inputSchema: {
+    schema: {
       type: "object" as const,
       properties: {
         range: { type: "string" as const, enum: ["7d", "30d", "90d", "ytd", "all"], description: "Date range (default 30d)" },
@@ -85,13 +93,13 @@ export function buildTools(chatId: number) {
       const { equityCurve, durationScatter, byDay, ...rest } = json.stats as Record<string, unknown>;
       return JSON.stringify(rest); // drop the bulky series; aggregates are what matter here
     },
-  });
+  };
 
-  const getTrades = betaTool({
+  const getTrades: AgentTool = {
     name: "get_trades",
     description:
       "List itachi's trades from the Nami journal (newest first). Use filters to narrow. Returns full trade records incl. id, prices, times, risk, strategy, setup, notes.",
-    inputSchema: {
+    schema: {
       type: "object" as const,
       properties: {
         range: { type: "string" as const, enum: ["7d", "30d", "90d", "ytd", "all"] },
@@ -109,13 +117,13 @@ export function buildTools(chatId: number) {
       const json = (await api(`/api/trades?${params}`)) as { trades: unknown[] };
       return JSON.stringify(json.trades.slice(0, input.limit ?? 10));
     },
-  });
+  };
 
-  const getCandles = betaTool({
+  const getCandles: AgentTool = {
     name: "get_candles",
     description:
       "Get live OHLC candles (Binance for crypto, Yahoo for forex/indices/metals) for market analysis or to review price action around a trade. Symbols like BTCUSDT, EURUSD, XAUUSD, NAS100, SPX500, US30.",
-    inputSchema: {
+    schema: {
       type: "object" as const,
       properties: {
         symbol: { type: "string" as const },
@@ -133,13 +141,13 @@ export function buildTools(chatId: number) {
       const rows = json.candles.slice(-n).map((c) => ({ t: new Date(c.time * 1000).toISOString().slice(0, 16), o: c.open, h: c.high, l: c.low, c: c.close }));
       return JSON.stringify(rows);
     },
-  });
+  };
 
-  const proposeTrade = betaTool({
+  const proposeTrade: AgentTool = {
     name: "propose_trade",
     description:
       "Stage a NEW trade for itachi's journal. This does NOT save — itachi gets a Confirm/Discard button. Parse his message into these fields (UTC ISO times; omit exit fields if the trade is still open). Use it whenever he describes a trade he took.",
-    inputSchema: {
+    schema: {
       type: "object" as const,
       properties: {
         symbol: { type: "string" as const, description: "Uppercase, e.g. EURUSD, BTCUSDT" },
@@ -173,13 +181,13 @@ export function buildTools(chatId: number) {
       pendingActions.set(chatId, { kind: "create", summary, payload });
       return "Trade staged. Tell the user exactly what you parsed (all fields) and that they must tap ✅ Save to write it to the journal.";
     },
-  });
+  };
 
-  const closeTrade = betaTool({
+  const closeTrade: AgentTool = {
     name: "close_trade",
     description:
       "Stage closing an OPEN trade (sets exit price/time). Does NOT save — itachi gets a Confirm/Discard button. Find the trade id via get_trades first.",
-    inputSchema: {
+    schema: {
       type: "object" as const,
       properties: {
         trade_id: { type: "string" as const },
@@ -201,7 +209,7 @@ export function buildTools(chatId: number) {
       });
       return "Close staged. Tell the user the exit details and that they must tap ✅ Save to apply.";
     },
-  });
+  };
 
   return [searchStrategy, readArticle, getStats, getTrades, getCandles, proposeTrade, closeTrade];
 }

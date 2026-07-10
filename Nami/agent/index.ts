@@ -8,26 +8,36 @@
  * Env (.env in repo root): TELEGRAM_BOT_TOKEN, TELEGRAM_USER_ID,
  * ANTHROPIC_API_KEY, optional NAMI_API.
  */
-import "dotenv/config";
+import { config as loadEnv } from "dotenv";
+// The repo .env is the agent's source of truth — override any stale
+// ANTHROPIC_API_KEY / tokens inherited from the parent shell.
+loadEnv({ override: true });
+import dns from "node:dns";
 import fs from "node:fs";
 import path from "node:path";
-import Anthropic from "@anthropic-ai/sdk";
+
+// This box resolves AAAA records but has no IPv6 route — Node's fetch (undici)
+// tries IPv6 first and ETIMEDOUTs on api.telegram.org / api.anthropic.com.
+dns.setDefaultResultOrder("ipv4first");
 import { Bot, InlineKeyboard } from "grammy";
 import { knowledgeIndex, loadKnowledge } from "./knowledge";
+import { runTurn, type Turn } from "./llm";
 import { buildTools, executePending, pendingActions, NAMI_API } from "./tools";
 
-const MODEL = "claude-opus-4-8";
 const MAX_HISTORY = 24; // turns kept per chat
 const TG_CHUNK = 4000; // Telegram hard cap is 4096 chars
 
-for (const key of ["TELEGRAM_BOT_TOKEN", "TELEGRAM_USER_ID", "ANTHROPIC_API_KEY"]) {
+for (const key of ["TELEGRAM_BOT_TOKEN", "TELEGRAM_USER_ID"]) {
   if (!process.env[key]) {
     console.error(`Missing ${key}. Copy agent/.env.example to .env in the repo root and fill it in.`);
     process.exit(1);
   }
 }
+if (!process.env.DEEPSEEK_API_KEY && !process.env.ANTHROPIC_API_KEY) {
+  console.error("Need DEEPSEEK_API_KEY and/or ANTHROPIC_API_KEY in .env.");
+  process.exit(1);
+}
 
-const client = new Anthropic();
 const bot = new Bot(process.env.TELEGRAM_BOT_TOKEN!);
 const OWNER_ID = Number(process.env.TELEGRAM_USER_ID);
 
@@ -64,7 +74,6 @@ TELEGRAM STYLE
 KNOWLEDGE BASE INDEX (${docCount} articles; read any with read_strategy_article):
 ${knowledgeIndex()}`;
 
-type Turn = { role: "user" | "assistant"; content: string };
 const history = new Map<number, Turn[]>();
 
 function pushTurn(chatId: number, turn: Turn) {
@@ -112,23 +121,11 @@ bot.on("message:text", async (ctx) => {
   const stamped = `[${new Date().toISOString().slice(0, 16)} UTC] ${ctx.message.text}`;
   pushTurn(chatId, { role: "user", content: stamped });
 
+  const started = Date.now();
+  console.log(`[in] ${ctx.message.text.slice(0, 80)}`);
   try {
-    const finalMessage = await client.beta.messages.toolRunner({
-      model: MODEL,
-      max_tokens: 8000,
-      thinking: { type: "adaptive" },
-      system: [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }],
-      messages: history.get(chatId)!.map((t) => ({ role: t.role, content: t.content })),
-      tools: buildTools(chatId),
-      max_iterations: 12,
-    });
-
-    const text =
-      finalMessage.content
-        .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text")
-        .map((b) => b.text)
-        .join("\n")
-        .trim() || "(no reply)";
+    const { text, engine } = await runTurn(SYSTEM, history.get(chatId)! as Turn[], buildTools(chatId));
+    console.log(`[out] engine=${engine} ${Date.now() - started}ms ${text.slice(0, 80).replace(/\n/g, " ")}`);
 
     pushTurn(chatId, { role: "assistant", content: text });
     await sendChunked(ctx, text);
@@ -140,11 +137,7 @@ bot.on("message:text", async (ctx) => {
       });
     }
   } catch (error) {
-    let msg = "Something broke on my side.";
-    if (error instanceof Anthropic.AuthenticationError) msg = "My Anthropic API key is invalid — check ANTHROPIC_API_KEY in .env.";
-    else if (error instanceof Anthropic.RateLimitError) msg = "Rate-limited by the Claude API — give me a minute and retry.";
-    else if (error instanceof Anthropic.APIError) msg = `Claude API error ${error.status}: ${error.message}`;
-    else if (error instanceof Error) msg = error.message;
+    const msg = error instanceof Error ? error.message : "Something broke on my side.";
     console.error(error);
     await ctx.reply(`⚠️ ${msg}`);
   }
@@ -174,5 +167,6 @@ bot.callbackQuery("discard", async (ctx) => {
 
 bot.catch((err) => console.error("Bot error:", err.error));
 
-console.log(`Nami agent up — model ${MODEL}, ${docCount} strategy articles loaded, Nami API at ${NAMI_API}.`);
+const engines = [process.env.DEEPSEEK_API_KEY && "deepseek", process.env.ANTHROPIC_API_KEY && "claude-fallback"].filter(Boolean).join(" + ");
+console.log(`Nami agent up — engines: ${engines}, ${docCount} strategy articles loaded, Nami API at ${NAMI_API}.`);
 bot.start();
