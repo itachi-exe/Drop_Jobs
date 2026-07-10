@@ -179,7 +179,13 @@ All respect the topbar date range.
 8. Empty-state, loading skeletons, and error toasts all implemented.
 9. Text contrast ≥ 4.5:1 for body text (`#E6EAF2`/`#8A93A6` on the navy surfaces qualify).
 10. No network calls to third parties at runtime (fonts bundled via next/font). Fully offline-capable.
+    **Amendment (2026-07-10):** the `/charts` page is the single carved-out exception — it embeds the
+    free TradingView Advanced Real-Time Chart widget (loads from tradingview.com at runtime). When
+    offline or the script fails to load, `/charts` must show a graceful fallback and every other page
+    must remain fully functional offline.
 
 ## 8. Out of scope (do NOT build)
 
-Auth/multi-user, broker/exchange auto-import, real-time market data, TradingView embeds, AI chat, mobile app, light mode, deployment config.
+Auth/multi-user, broker/exchange auto-import, real-time market data, ~~TradingView embeds~~ (amended
+2026-07-10: the free TradingView widget is IN scope on `/charts` only — see §7.10), AI chat, mobile
+app, light mode, deployment config.

@@ -40,7 +40,10 @@ The sidebar is grouped into **Workspace / Intelligence / Network / Markets / Too
 - **/leaderboard** (Network) — your strategies and symbols ranked by net PnL
   with win rate and profit factor.
 - **/markets** (Markets) — per-asset-class performance cards and a per-symbol
-  table with long/short bias bars.
+  table with long/short bias bars; symbols link to their live chart.
+- **/charts** (Markets) — live TradingView Advanced Chart (free widget), with
+  pills for your traded symbols and a free-text symbol search. **The one
+  online-only page** (SPEC §7.10 amendment); shows a fallback when offline.
 - **/calculator** (Tools) — position-size / R-multiple calculator (balance
   prefilled from settings, 1R/2R/3R targets).
 - **/settings** (Tools) — Account name, starting balance, currency, CSV
@@ -52,8 +55,8 @@ persisted in `?range=`).
 ## Stack
 
 Next.js 15 (App Router) + TypeScript, Tailwind CSS, Recharts, better-sqlite3,
-Vitest, lucide-react, Inter + Fira Code via `next/font` (fully offline — no
-third-party calls at runtime).
+Vitest, lucide-react, Inter + Fira Code via `next/font`. Fully offline except
+`/charts`, which embeds the TradingView widget from tradingview.com.
 
 ## Design notes
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useStats } from "@/lib/client";
 import type { GroupStat } from "@/lib/types";
@@ -120,7 +121,15 @@ function Markets() {
                     key={g.key}
                     className="border-b border-line/50 transition-colors duration-200 hover:bg-surface-2"
                   >
-                    <td className="py-2.5 pr-4 font-mono font-medium">{g.key}</td>
+                    <td className="py-2.5 pr-4 font-mono font-medium">
+                      <Link
+                        href={`/charts?symbol=${encodeURIComponent(g.key)}`}
+                        className="cursor-pointer transition-colors duration-200 hover:text-accent"
+                        title={`Open ${g.key} live chart`}
+                      >
+                        {g.key}
+                      </Link>
+                    </td>
                     <td className="tnum py-2.5 pr-4 text-right font-mono">{g.trades}</td>
                     <td className="py-2.5 pr-4">
                       <BiasBar group={g} />

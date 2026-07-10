@@ -8,6 +8,7 @@ import {
   Calculator,
   CandlestickChart,
   LayoutDashboard,
+  LineChart,
   Plus,
   Settings,
   Trophy,
@@ -33,7 +34,10 @@ const NAV_GROUPS = [
   },
   {
     label: "Markets",
-    items: [{ href: "/markets", label: "Markets", icon: CandlestickChart }],
+    items: [
+      { href: "/markets", label: "Markets", icon: CandlestickChart },
+      { href: "/charts", label: "Charts", icon: LineChart },
+    ],
   },
   {
     label: "Tools",
