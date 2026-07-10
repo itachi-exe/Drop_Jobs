@@ -61,6 +61,31 @@ Vitest, lucide-react, Inter + Fira Code via `next/font`, TradingView
 Lightweight Charts. Fully offline except `/charts`, which pulls live candles
 from Binance/Yahoo Finance through `/api/candles`.
 
+## Telegram agent
+
+A personal AI assistant (Claude Opus 4.8) wired into the journal, in [agent/](agent/):
+
+- **Log trades by chat** — describe a trade, it parses the fields, you tap
+  ✅ Save before anything is written. Close open positions the same way.
+- **Trade reviews & mistake-finding** — critiques trades against the TTrades
+  methodology (bias, CISD confirmation, protected-swing stops, liquidity
+  targets, kill zones), grounded in a scraped knowledge base of ~96 free
+  ttrades.com Education Center articles + the TTFM indicator docs.
+- **Live market reads** — pulls candles through `/api/candles`.
+
+Setup (one time):
+
+```bash
+cp agent/.env.example .env    # fill in bot token (@BotFather), your Telegram
+                              # user id (@userinfobot) and ANTHROPIC_API_KEY
+npm run agent:learn           # scrape/refresh the ttrades.com knowledge base
+npm start &                   # Nami must be running (the agent talks to its API)
+npm run agent                 # start the bot (long polling — no public server)
+```
+
+The bot answers only your Telegram user id. Knowledge base and `.env` stay
+out of git.
+
 ## Design notes
 
 Dark-only TraderWaves palette: bg `#050711`, surfaces `#141925`, accent

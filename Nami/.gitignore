@@ -4,3 +4,5 @@ data/
 *.tsbuildinfo
 next-env.d.ts
 .DS_Store
+.env
+agent/knowledge/
