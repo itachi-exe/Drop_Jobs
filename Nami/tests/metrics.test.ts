@@ -205,8 +205,8 @@ describe("computeStats aggregates", () => {
       closed({ entry_price: 100, exit_price: 60, quantity: 1, fees: 0, exit_time: "2026-06-02T09:00:00.000Z" }),
     ];
     const s = computeStats(trades, 1000);
-    expect(s.byDay["2026-06-01"]).toEqual({ pnl: 80, trades: 2 });
-    expect(s.byDay["2026-06-02"]).toEqual({ pnl: -40, trades: 1 });
+    expect(s.byDay["2026-06-01"]).toEqual({ pnl: 80, trades: 2, wins: 2 });
+    expect(s.byDay["2026-06-02"]).toEqual({ pnl: -40, trades: 1, wins: 0 });
     expect(s.bestDay).toEqual({ date: "2026-06-01", pnl: 80 });
     expect(s.worstDay).toEqual({ date: "2026-06-02", pnl: -40 });
   });
@@ -277,5 +277,95 @@ describe("computeStats aggregates", () => {
     expect(s.avgDurationMin).toBe(120);
     expect(s.durationScatter).toHaveLength(2);
     expect(s.durationScatter[0]).toMatchObject({ minutes: 60, pnl: 10 });
+  });
+});
+
+describe("TraderWaves dashboard metrics", () => {
+  const onDay = (day: string, p: number) =>
+    closed({
+      entry_price: 100,
+      exit_price: 100 + p,
+      quantity: 1,
+      fees: 0,
+      entry_time: `${day}T09:00:00.000Z`,
+      exit_time: `${day}T10:00:00.000Z`,
+    });
+
+  it("dayStreaks count trading days, not trades; flat day resets", () => {
+    // day1: +10+10 win · day2: -30 loss · day3: -5 loss · day4: net 0 flat · day5: +5 win
+    const trades = [
+      onDay("2026-06-01", 10),
+      onDay("2026-06-01", 10),
+      onDay("2026-06-02", -30),
+      onDay("2026-06-03", -5),
+      onDay("2026-06-04", 20),
+      onDay("2026-06-04", -20),
+      onDay("2026-06-05", 5),
+    ];
+    const s = computeStats(trades, 1000);
+    expect(s.dayStreaks.best).toBe(1);
+    expect(s.dayStreaks.worst).toBe(2);
+    expect(s.dayStreaks.current).toEqual({ type: "win", count: 1 });
+  });
+
+  it("activeDays / spanDays and inclusive span", () => {
+    const trades = [onDay("2026-06-01", 10), onDay("2026-06-10", 10)];
+    const s = computeStats(trades, 1000);
+    expect(s.activeDays).toBe(2);
+    expect(s.spanDays).toBe(10);
+  });
+
+  it("periodReturns spread net return linearly over the span", () => {
+    // +100 on 1000 over 10 days ⇒ 1%/day
+    const trades = [onDay("2026-06-01", 50), onDay("2026-06-10", 50)];
+    const s = computeStats(trades, 1000);
+    expect(s.periodReturns.dailyPct).toBeCloseTo(0.01);
+    expect(s.periodReturns.weeklyPct).toBeCloseTo(0.07);
+    expect(s.periodReturns.monthlyPct).toBeCloseTo(0.3044);
+    expect(s.periodReturns.annualizedPct).toBeCloseTo(3.65);
+  });
+
+  it("periodReturns are zero with no trades or zero balance", () => {
+    expect(computeStats([], 1000).periodReturns.dailyPct).toBe(0);
+    expect(computeStats([onDay("2026-06-01", 10)], 0).periodReturns.dailyPct).toBe(0);
+  });
+
+  it("balances and totalFees", () => {
+    const trades = [
+      onDay("2026-06-01", 200), // 1200 peak
+      onDay("2026-06-02", -300), // 900
+      closed({
+        entry_price: 100, exit_price: 150, quantity: 1, fees: 25,
+        entry_time: "2026-06-03T09:00:00.000Z", exit_time: "2026-06-03T10:00:00.000Z",
+      }), // +25 net, fees 25
+    ];
+    const s = computeStats(trades, 1000);
+    expect(s.currentBalance).toBe(925);
+    expect(s.highestBalance).toBe(1200);
+    expect(s.totalFees).toBe(25);
+  });
+
+  it("waveScore: zeroed when empty, sub-scores from the trade set", () => {
+    expect(computeStats([], 1000).waveScore.overall).toBe(0);
+
+    // 1 win +30 / 1 loss -10 on consecutive days, both risk-tagged, tiny drawdown
+    const trades = [
+      closed({
+        entry_price: 100, exit_price: 130, quantity: 1, fees: 0, risk_amount: 10,
+        entry_time: "2026-06-01T09:00:00.000Z", exit_time: "2026-06-01T10:00:00.000Z",
+      }),
+      closed({
+        entry_price: 100, exit_price: 90, quantity: 1, fees: 0, risk_amount: 10,
+        entry_time: "2026-06-02T09:00:00.000Z", exit_time: "2026-06-02T10:00:00.000Z",
+      }),
+    ];
+    const s = computeStats(trades, 1000);
+    expect(s.waveScore.entry).toBe(50); // 50% win rate
+    expect(s.waveScore.exit).toBe(75); // 30 / (30 + 10)
+    expect(s.waveScore.risk).toBe(100); // all trades risk-tagged
+    // dd = 10 of peak 1030 ⇒ stability = 100 * (1 - 5 * 10/1030) ≈ 95
+    expect(s.waveScore.stability).toBe(95);
+    expect(s.waveScore.tempo).toBe(100); // traded every day of the span
+    expect(s.waveScore.overall).toBe(84); // round(420 / 5)
   });
 });

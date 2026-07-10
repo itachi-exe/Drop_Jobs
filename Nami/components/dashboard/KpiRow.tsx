@@ -4,6 +4,41 @@ import type { ClientStats } from "@/lib/client";
 import { fmtNum, fmtPct, fmtPnl } from "@/lib/format";
 import { Card, PnlText, Skeleton } from "@/components/ui";
 
+/** Tiny polyline of trades-per-day across the selected range (TraderWaves trade-count card). */
+function TradeSparkline({ byDay }: { byDay: ClientStats["byDay"] }) {
+  const counts = Object.keys(byDay)
+    .sort()
+    .map((d) => byDay[d].trades);
+  if (counts.length < 2) return null;
+  const w = 120;
+  const h = 28;
+  const max = Math.max(...counts);
+  const points = counts
+    .map((c, i) => {
+      const x = (i / (counts.length - 1)) * w;
+      const y = h - 2 - (max === 0 ? 0 : (c / max) * (h - 4));
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(" ");
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} className="h-7 w-full" preserveAspectRatio="none" aria-hidden>
+      <polyline points={points} fill="none" stroke="#1B92FF" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+/** Blue/red proportion bar: avg win share vs avg loss share. */
+function WinLossBar({ avgWin, avgLoss }: { avgWin: number; avgLoss: number }) {
+  const total = avgWin + avgLoss;
+  const winShare = total === 0 ? 0.5 : avgWin / total;
+  return (
+    <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-surface-2">
+      <div className="bg-accent" style={{ width: `${winShare * 100}%` }} />
+      <div className="bg-loss" style={{ width: `${(1 - winShare) * 100}%` }} />
+    </div>
+  );
+}
+
 function WinRateDonut({ rate }: { rate: number }) {
   const r = 16;
   const c = 2 * Math.PI * r;
@@ -84,6 +119,7 @@ export function KpiRow({
       <Card>
         <p className={label}>Trades</p>
         <p className={`${value} mt-1 text-ink`}>{stats.closedCount}</p>
+        <TradeSparkline byDay={stats.byDay} />
         <p className="mt-1 text-xs text-muted">{stats.openCount} open position(s)</p>
       </Card>
 
@@ -92,7 +128,10 @@ export function KpiRow({
         <p className={`${value} mt-1 text-ink`}>
           {stats.avgLoss === 0 ? "∞" : fmtNum(stats.avgWin / stats.avgLoss)}
         </p>
-        <p className="mt-1 text-xs text-muted">
+        <div className="mt-2">
+          <WinLossBar avgWin={stats.avgWin} avgLoss={stats.avgLoss} />
+        </div>
+        <p className="mt-1.5 text-xs text-muted">
           <PnlText value={1}>{fmtPnl(stats.avgWin, currency)}</PnlText> vs{" "}
           <PnlText value={-1}>{fmtPnl(-stats.avgLoss, currency)}</PnlText>
         </p>

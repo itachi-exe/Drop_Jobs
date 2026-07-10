@@ -4,8 +4,8 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { DayStat } from "@/lib/types";
-import { fmtPnlCompact } from "@/lib/format";
-import { Card, Skeleton } from "@/components/ui";
+import { fmtPct, fmtPnlCompact } from "@/lib/format";
+import { Card, PnlText, Skeleton } from "@/components/ui";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MONTHS = [
@@ -57,10 +57,12 @@ function cellBackground(pnl: number, maxAbs: number): string {
 export function PnlCalendar({
   byDay,
   currency,
+  startingBalance,
   loading,
 }: {
   byDay: Record<string, DayStat> | null;
   currency: string;
+  startingBalance: number;
   loading: boolean;
 }) {
   const router = useRouter();
@@ -85,6 +87,22 @@ export function PnlCalendar({
     );
   }, [byDay, ym]);
 
+  // TraderWaves-style month header stats: Trades / Wins / Profits / Percent
+  const monthStats = useMemo(() => {
+    if (!byDay) return { trades: 0, wins: 0, pnl: 0 };
+    const prefix = `${ym.y}-${String(ym.m + 1).padStart(2, "0")}`;
+    let trades = 0;
+    let wins = 0;
+    let pnl = 0;
+    for (const [d, s] of Object.entries(byDay)) {
+      if (!d.startsWith(prefix)) continue;
+      trades += s.trades;
+      wins += s.wins;
+      pnl += s.pnl;
+    }
+    return { trades, wins, pnl };
+  }, [byDay, ym]);
+
   if (loading || !byDay) {
     return (
       <Card title="PnL Calendar">
@@ -103,7 +121,34 @@ export function PnlCalendar({
     <Card
       title="PnL Calendar"
       action={
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-3">
+          <div className="hidden items-center gap-3 rounded-lg bg-[rgba(27,146,255,0.08)] px-3 py-1 md:flex">
+            {(
+              [
+                ["Trades", <span key="t" className="text-accent">{monthStats.trades}</span>],
+                ["Wins", <span key="w" className="text-accent">{monthStats.wins}</span>],
+                [
+                  "Profits",
+                  <PnlText key="p" value={monthStats.pnl}>
+                    {fmtPnlCompact(monthStats.pnl, currency)}
+                  </PnlText>,
+                ],
+                [
+                  "Percent",
+                  <PnlText key="g" value={monthStats.pnl}>
+                    {startingBalance > 0 ? fmtPct(monthStats.pnl / startingBalance, 2) : "—"}
+                  </PnlText>,
+                ],
+              ] as const
+            ).map(([label, node]) => (
+              <div key={label} className="text-center">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">
+                  {label}
+                </p>
+                <p className="tnum font-mono text-xs font-semibold">{node}</p>
+              </div>
+            ))}
+          </div>
           <button
             type="button"
             onClick={() => shift(-1)}
@@ -163,7 +208,26 @@ export function PnlCalendar({
                         >
                           {fmtPnlCompact(stat.pnl, currency)}
                         </span>
-                        <span className="text-[10px] text-muted">{stat.trades} trade(s)</span>
+                        <span className="text-[10px] text-muted">
+                          {startingBalance > 0 ? (
+                            <>
+                              <span
+                                className={`tnum font-mono ${
+                                  stat.pnl > 0
+                                    ? "text-accent/80"
+                                    : stat.pnl < 0
+                                      ? "text-loss/80"
+                                      : ""
+                                }`}
+                              >
+                                {fmtPct(stat.pnl / startingBalance, 2)}
+                              </span>
+                              {` · ${stat.trades}`}
+                            </>
+                          ) : (
+                            `${stat.trades} trade(s)`
+                          )}
+                        </span>
                       </>
                     ) : (
                       <span className="text-[10px] text-muted/60">—</span>

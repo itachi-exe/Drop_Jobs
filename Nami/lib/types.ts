@@ -47,6 +47,7 @@ export interface EquityPoint {
 export interface DayStat {
   pnl: number;
   trades: number;
+  wins: number;
 }
 
 export interface GroupStat {
@@ -60,6 +61,30 @@ export interface SideStat {
   count: number;
   winRate: number;
   netPnl: number;
+}
+
+export interface Streaks {
+  current: { type: "win" | "loss" | "none"; count: number };
+  best: number;
+  worst: number;
+}
+
+/** Linear extrapolation of total return over the traded calendar span. */
+export interface PeriodReturns {
+  dailyPct: number;
+  weeklyPct: number;
+  monthlyPct: number;
+  annualizedPct: number;
+}
+
+/** 0–100 sub-scores derived purely from the closed-trade set (see waveScore()). */
+export interface WaveScore {
+  entry: number;
+  exit: number;
+  risk: number;
+  stability: number;
+  tempo: number;
+  overall: number;
 }
 
 export interface Stats {
@@ -79,6 +104,14 @@ export interface Stats {
   currentStreak: { type: "win" | "loss" | "none"; count: number };
   bestWinStreak: number;
   worstLossStreak: number;
+  dayStreaks: Streaks; // streaks counted in trading days (day pnl sign)
+  totalFees: number;
+  currentBalance: number; // startingBalance + netPnl
+  highestBalance: number; // running equity peak (≥ startingBalance)
+  activeDays: number; // distinct UTC days with ≥1 closed trade
+  spanDays: number; // calendar days from first to last exit, inclusive
+  periodReturns: PeriodReturns;
+  waveScore: WaveScore;
   byDay: Record<string, DayStat>; // key YYYY-MM-DD (UTC, by exit_time)
   bySymbol: GroupStat[];
   byStrategy: GroupStat[];

@@ -2,9 +2,12 @@ import type {
   ClosedTrade,
   GroupStat,
   Outcome,
+  PeriodReturns,
   SideStat,
   Stats,
+  Streaks,
   Trade,
+  WaveScore,
 } from "./types";
 import { R_BUCKETS } from "./types";
 
@@ -71,6 +74,89 @@ function rBucket(r: number): (typeof R_BUCKETS)[number] {
   return "≥2R";
 }
 
+/** Streaks counted in trading days: a day wins if its net pnl > 0, loses if < 0; a flat day resets. */
+export function dayStreaks(byDay: Stats["byDay"]): Streaks {
+  let best = 0;
+  let worst = 0;
+  let runType: "win" | "loss" | "none" = "none";
+  let runCount = 0;
+  for (const day of Object.keys(byDay).sort()) {
+    const p = byDay[day].pnl;
+    const o: "win" | "loss" | "none" = p > 0 ? "win" : p < 0 ? "loss" : "none";
+    if (o === "none") {
+      runType = "none";
+      runCount = 0;
+    } else if (o === runType) {
+      runCount += 1;
+    } else {
+      runType = o;
+      runCount = 1;
+    }
+    if (runType === "win" && runCount > best) best = runCount;
+    if (runType === "loss" && runCount > worst) worst = runCount;
+  }
+  return { current: { type: runType, count: runCount }, best, worst };
+}
+
+/** Total return spread linearly over the traded calendar span (not compounded). */
+export function periodReturns(
+  netPnl: number,
+  startingBalance: number,
+  spanDays: number,
+): PeriodReturns {
+  if (startingBalance <= 0 || spanDays <= 0) {
+    return { dailyPct: 0, weeklyPct: 0, monthlyPct: 0, annualizedPct: 0 };
+  }
+  const perDay = netPnl / startingBalance / spanDays;
+  return {
+    dailyPct: perDay,
+    weeklyPct: perDay * 7,
+    monthlyPct: perDay * 30.44,
+    annualizedPct: perDay * 365,
+  };
+}
+
+/**
+ * WaveScore: five 0–100 sub-scores from the closed-trade set.
+ *  - entry:     win rate
+ *  - exit:      payoff quality, avgWin / (avgWin + avgLoss)
+ *  - risk:      share of trades logged with a risk amount
+ *  - stability: 100 at zero drawdown, 0 at ≥20% max drawdown
+ *  - tempo:     trading-day density; ≥50% of the calendar span scores 100
+ */
+export function waveScore(input: {
+  closedCount: number;
+  winRate: number;
+  avgWin: number;
+  avgLoss: number;
+  maxDrawdownPct: number;
+  riskTaggedCount: number;
+  activeDays: number;
+  spanDays: number;
+}): WaveScore {
+  if (input.closedCount === 0) {
+    return { entry: 0, exit: 0, risk: 0, stability: 0, tempo: 0, overall: 0 };
+  }
+  const entry = input.winRate * 100;
+  const payoff = input.avgWin + input.avgLoss;
+  const exit = payoff === 0 ? 0 : (input.avgWin / payoff) * 100;
+  const risk = (input.riskTaggedCount / input.closedCount) * 100;
+  const stability = 100 * (1 - Math.min(input.maxDrawdownPct * 5, 1));
+  const tempo =
+    input.spanDays === 0
+      ? 0
+      : Math.min(1, input.activeDays / input.spanDays / 0.5) * 100;
+  const round = (n: number) => Math.round(n);
+  return {
+    entry: round(entry),
+    exit: round(exit),
+    risk: round(risk),
+    stability: round(stability),
+    tempo: round(tempo),
+    overall: round((entry + exit + risk + stability + tempo) / 5),
+  };
+}
+
 export function computeStats(trades: Trade[], startingBalance: number): Stats {
   const closed = trades
     .filter(isClosed)
@@ -83,6 +169,8 @@ export function computeStats(trades: Trade[], startingBalance: number): Stats {
   let wins = 0;
   let losses = 0;
   let totalDuration = 0;
+  let totalFees = 0;
+  let riskTaggedCount = 0;
 
   const equityCurve: Stats["equityCurve"] = [];
   const byDay: Stats["byDay"] = {};
@@ -127,9 +215,10 @@ export function computeStats(trades: Trade[], startingBalance: number): Stats {
     }
 
     const day = t.exit_time.slice(0, 10);
-    const d = byDay[day] ?? { pnl: 0, trades: 0 };
+    const d = byDay[day] ?? { pnl: 0, trades: 0, wins: 0 };
     d.pnl += p;
     d.trades += 1;
+    if (p > 0) d.wins += 1;
     byDay[day] = d;
 
     accumulate(bySymbol, t.symbol, p);
@@ -142,8 +231,11 @@ export function computeStats(trades: Trade[], startingBalance: number): Stats {
     side.trades += 1;
     if (p > 0) side.wins += 1;
 
+    totalFees += t.fees;
+
     const r = rMultiple(t);
     if (r !== null) {
+      riskTaggedCount += 1;
       rHistogram.find((b) => b.bucket === rBucket(r))!.count += 1;
     }
 
@@ -181,6 +273,15 @@ export function computeStats(trades: Trade[], startingBalance: number): Stats {
     if (!worstDay || stat.pnl < worstDay.pnl) worstDay = { date, pnl: stat.pnl };
   }
 
+  const activeDays = Object.keys(byDay).length;
+  const spanDays =
+    closedCount === 0
+      ? 0
+      : Math.floor(
+          (Date.parse(closed[closedCount - 1].exit_time.slice(0, 10)) -
+            Date.parse(closed[0].exit_time.slice(0, 10))) /
+            86400000,
+        ) + 1;
   const toSide = (g: GroupAcc): SideStat => ({
     count: g.trades,
     winRate: g.trades === 0 ? 0 : g.wins / g.trades,
@@ -204,6 +305,23 @@ export function computeStats(trades: Trade[], startingBalance: number): Stats {
     currentStreak: { type: runType, count: runCount },
     bestWinStreak,
     worstLossStreak,
+    dayStreaks: dayStreaks(byDay),
+    totalFees,
+    currentBalance: startingBalance + netPnl,
+    highestBalance: peak,
+    activeDays,
+    spanDays,
+    periodReturns: periodReturns(netPnl, startingBalance, spanDays),
+    waveScore: waveScore({
+      closedCount,
+      winRate,
+      avgWin,
+      avgLoss,
+      maxDrawdownPct: ddPct,
+      riskTaggedCount,
+      activeDays,
+      spanDays,
+    }),
     byDay,
     bySymbol: groupToStats(bySymbol),
     byStrategy: groupToStats(byStrategy),

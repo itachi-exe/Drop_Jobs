@@ -11,6 +11,8 @@ import { Winstreak } from "@/components/dashboard/Winstreak";
 import { PnlCalendar } from "@/components/dashboard/PnlCalendar";
 import { RecentTrades } from "@/components/dashboard/RecentTrades";
 import { SideStats } from "@/components/dashboard/SideStats";
+import { PerformanceCard } from "@/components/dashboard/PerformanceCard";
+import { WaveScoreCard } from "@/components/dashboard/WaveScoreCard";
 import { EmptyState } from "@/components/dashboard/EmptyState";
 
 function Dashboard() {
@@ -50,13 +52,23 @@ function Dashboard() {
         </div>
         <Winstreak stats={stats} loading={loading} />
       </div>
-      <PnlCalendar byDay={stats?.byDay ?? null} currency={currency} loading={loading} />
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <div className="xl:col-span-2">
-          <RecentTrades trades={trades} currency={currency} loading={tradesLoading} />
-        </div>
+        <PerformanceCard
+          stats={stats}
+          startingBalance={settings?.starting_balance ?? 0}
+          currency={currency}
+          loading={loading}
+        />
+        <WaveScoreCard stats={stats} loading={loading} />
         <SideStats stats={stats} currency={currency} loading={loading} />
       </div>
+      <PnlCalendar
+        byDay={stats?.byDay ?? null}
+        currency={currency}
+        startingBalance={settings?.starting_balance ?? 0}
+        loading={loading}
+      />
+      <RecentTrades trades={trades} currency={currency} loading={tradesLoading} />
     </div>
   );
 }
