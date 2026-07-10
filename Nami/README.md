@@ -1,0 +1,52 @@
+# Nami (波)
+
+Personal, local-first trading journal and portfolio dashboard styled after
+TraderWaves dark mode. Single user, no auth, no deploy — runs on localhost.
+
+**Core loop:** log trade → dashboard updates → review analytics → journal notes.
+
+## Quick start
+
+```bash
+npm install
+npm run dev      # http://localhost:3777
+```
+
+First run auto-creates the SQLite database at `data/nami.db` (gitignored).
+With no trades yet, use **Load demo data** on the empty state or in Settings
+to seed ~60 deterministic trades over the past 90 days.
+
+## Scripts
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Dev server on port 3777 |
+| `npm run build` | Production build (zero-TS-error gate) |
+| `npm run start` | Serve the production build on port 3777 |
+| `npm test` | Vitest suite (metrics, validation, CSV round-trip, seed) |
+
+## Pages
+
+- **/** — Dashboard: KPI row, equity curve, win-streak widget, monthly PnL
+  calendar (day click drills into that day's journal), recent trades, side stats.
+- **/journal** — Open positions, filterable/sortable trades table, add/edit
+  slide-over drawer with live PnL preview.
+- **/analytics** — Cumulative PnL, PnL by symbol/strategy, weekday/hour
+  performance, duration-vs-profit scatter, R-multiple histogram, long/short split.
+- **/settings** — Account name, starting balance, currency, CSV export/import,
+  demo seed, danger zone.
+
+All views respect the topbar date-range pills (`7D / 30D / 90D / YTD / ALL`,
+persisted in `?range=`).
+
+## Stack
+
+Next.js 15 (App Router) + TypeScript, Tailwind CSS, Recharts, better-sqlite3,
+Vitest, lucide-react, Inter + Fira Code via `next/font` (fully offline — no
+third-party calls at runtime).
+
+## Design notes
+
+Dark-only TraderWaves palette: bg `#050711`, surfaces `#141925`, accent
+`#1B92FF`. Profit is **azure blue**, losses red — no green anywhere, matching
+the reference. Full spec in [SPEC.md](SPEC.md).
