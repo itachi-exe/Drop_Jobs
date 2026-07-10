@@ -179,10 +179,14 @@ All respect the topbar date range.
 8. Empty-state, loading skeletons, and error toasts all implemented.
 9. Text contrast ≥ 4.5:1 for body text (`#E6EAF2`/`#8A93A6` on the navy surfaces qualify).
 10. No network calls to third parties at runtime (fonts bundled via next/font). Fully offline-capable.
-    **Amendment (2026-07-10):** the `/charts` page is the single carved-out exception — it embeds the
-    free TradingView Advanced Real-Time Chart widget (loads from tradingview.com at runtime). When
-    offline or the script fails to load, `/charts` must show a graceful fallback and every other page
-    must remain fully functional offline.
+    **Amendment (2026-07-10):** the `/charts` page is the single carved-out exception — it renders
+    live candles with TradingView's open-source Lightweight Charts library, fed by `/api/candles`
+    which proxies Binance (crypto) and Yahoo Finance (indices/forex/metals/stocks) server-side with
+    a 60s cache. Candle styling is fixed: white background, up candles white with black borders,
+    down candles solid black, black wicks. When offline or a feed fails, `/charts` must show a
+    graceful fallback and every other page must remain fully functional offline.
+    (The free TradingView embed widget was tried first and rejected: it ignores candle-color
+    overrides and its native index feeds are restricted.)
 
 ## 8. Out of scope (do NOT build)
 
