@@ -27,14 +27,24 @@ to seed ~60 deterministic trades over the past 90 days.
 
 ## Pages
 
-- **/** — Dashboard: KPI row, equity curve, win-streak widget, monthly PnL
-  calendar (day click drills into that day's journal), recent trades, side stats.
-- **/journal** — Open positions, filterable/sortable trades table, add/edit
-  slide-over drawer with live PnL preview.
-- **/analytics** — Cumulative PnL, PnL by symbol/strategy, weekday/hour
-  performance, duration-vs-profit scatter, R-multiple histogram, long/short split.
-- **/settings** — Account name, starting balance, currency, CSV export/import,
-  demo seed, danger zone.
+The sidebar is grouped into **Workspace / Intelligence / Network / Markets / Tools**:
+
+- **/** — Dashboard (Workspace): KPI row, equity curve, WaveScore radar,
+  performance panel (period returns, risk, capital flows), day/trade win-streaks,
+  monthly PnL calendar (day click drills into that day's journal), recent trades.
+- **/journal** (Workspace) — Open positions, filterable/sortable trades table,
+  add/edit slide-over drawer with live PnL preview.
+- **/analytics** (Intelligence) — Cumulative PnL, PnL by symbol/strategy,
+  weekday/hour performance, duration-vs-profit scatter, R-multiple histogram,
+  long/short split.
+- **/leaderboard** (Network) — your strategies and symbols ranked by net PnL
+  with win rate and profit factor.
+- **/markets** (Markets) — per-asset-class performance cards and a per-symbol
+  table with long/short bias bars.
+- **/calculator** (Tools) — position-size / R-multiple calculator (balance
+  prefilled from settings, 1R/2R/3R targets).
+- **/settings** (Tools) — Account name, starting balance, currency, CSV
+  export/import, demo seed, danger zone.
 
 All views respect the topbar date-range pills (`7D / 30D / 90D / YTD / ALL`,
 persisted in `?range=`).

@@ -5,19 +5,46 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   BarChart3,
   BookOpen,
+  Calculator,
+  CandlestickChart,
   LayoutDashboard,
   Plus,
   Settings,
+  Trophy,
 } from "lucide-react";
 import { RANGES, normalizeRange, type RangeKey } from "@/lib/range";
 import { useDrawer } from "./Providers";
 
-const NAV = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/journal", label: "Journal", icon: BookOpen },
-  { href: "/analytics", label: "Analytics", icon: BarChart3 },
-  { href: "/settings", label: "Settings", icon: Settings },
+const NAV_GROUPS = [
+  {
+    label: "Workspace",
+    items: [
+      { href: "/", label: "Dashboard", icon: LayoutDashboard },
+      { href: "/journal", label: "Journal", icon: BookOpen },
+    ],
+  },
+  {
+    label: "Intelligence",
+    items: [{ href: "/analytics", label: "Analytics", icon: BarChart3 }],
+  },
+  {
+    label: "Network",
+    items: [{ href: "/leaderboard", label: "Leaderboard", icon: Trophy }],
+  },
+  {
+    label: "Markets",
+    items: [{ href: "/markets", label: "Markets", icon: CandlestickChart }],
+  },
+  {
+    label: "Tools",
+    items: [
+      { href: "/calculator", label: "Calculator", icon: Calculator },
+      { href: "/settings", label: "Settings", icon: Settings },
+    ],
+  },
 ];
+
+const NAV = NAV_GROUPS.flatMap((g) => g.items);
 
 const RANGE_LABELS: Record<RangeKey, string> = {
   "7d": "7D",
@@ -44,17 +71,22 @@ function WaveMark({ className = "h-6 w-6" }: { className?: string }) {
   );
 }
 
+const BOTTOM_LABELS: Record<string, string> = {
+  Leaderboard: "Leaders",
+  Calculator: "Calc",
+};
+
 function NavLinks({ variant }: { variant: "side" | "bottom" }) {
   const pathname = usePathname();
   const search = useSearchParams();
   const range = normalizeRange(search.get("range"));
   const qs = range === "all" ? "" : `?range=${range}`;
 
-  return (
-    <>
-      {NAV.map(({ href, label, icon: Icon }) => {
-        const active = pathname === href;
-        if (variant === "bottom") {
+  if (variant === "bottom") {
+    return (
+      <>
+        {NAV.map(({ href, label, icon: Icon }) => {
+          const active = pathname === href;
           return (
             <Link
               key={href}
@@ -65,29 +97,44 @@ function NavLinks({ variant }: { variant: "side" | "bottom" }) {
               }`}
             >
               <Icon className="h-5 w-5" aria-hidden />
-              {label}
+              {BOTTOM_LABELS[label] ?? label}
             </Link>
           );
-        }
-        return (
-          <Link
-            key={href}
-            href={`${href}${qs}`}
-            aria-label={label}
-            className={`relative flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors duration-200 lg:justify-start ${
-              active
-                ? "bg-[rgba(27,146,255,0.12)] text-accent"
-                : "text-muted hover:bg-surface-2 hover:text-ink"
-            }`}
-          >
-            {active && (
-              <span className="absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-full bg-accent" />
-            )}
-            <Icon className="h-5 w-5 shrink-0" aria-hidden />
-            <span className="hidden lg:inline">{label}</span>
-          </Link>
-        );
-      })}
+        })}
+      </>
+    );
+  }
+
+  return (
+    <>
+      {NAV_GROUPS.map((group) => (
+        <div key={group.label} className="flex flex-col gap-1">
+          <p className="hidden px-3 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted/70 lg:block">
+            {group.label}
+          </p>
+          {group.items.map(({ href, label, icon: Icon }) => {
+            const active = pathname === href;
+            return (
+              <Link
+                key={href}
+                href={`${href}${qs}`}
+                aria-label={label}
+                className={`relative flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors duration-200 lg:justify-start ${
+                  active
+                    ? "bg-[rgba(27,146,255,0.12)] text-accent"
+                    : "text-muted hover:bg-surface-2 hover:text-ink"
+                }`}
+              >
+                {active && (
+                  <span className="absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-full bg-accent" />
+                )}
+                <Icon className="h-5 w-5 shrink-0" aria-hidden />
+                <span className="hidden lg:inline">{label}</span>
+              </Link>
+            );
+          })}
+        </div>
+      ))}
     </>
   );
 }

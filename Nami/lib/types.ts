@@ -55,6 +55,9 @@ export interface GroupStat {
   pnl: number;
   trades: number;
   winRate: number;
+  grossProfit: number;
+  grossLoss: number; // absolute value
+  longs: number; // count of long trades in the group
 }
 
 export interface SideStat {
@@ -115,6 +118,7 @@ export interface Stats {
   byDay: Record<string, DayStat>; // key YYYY-MM-DD (UTC, by exit_time)
   bySymbol: GroupStat[];
   byStrategy: GroupStat[];
+  byAssetClass: GroupStat[];
   byWeekday: GroupStat[]; // Mon..Sun, by exit_time (UTC)
   byHour: GroupStat[]; // 0..23, by entry_time (UTC)
   bestDay: { date: string; pnl: number } | null;

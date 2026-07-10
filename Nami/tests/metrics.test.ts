@@ -369,3 +369,25 @@ describe("TraderWaves dashboard metrics", () => {
     expect(s.waveScore.overall).toBe(84); // round(420 / 5)
   });
 });
+
+describe("group extensions for leaderboard/markets", () => {
+  it("groups carry grossProfit/grossLoss and long counts; byAssetClass groups", () => {
+    const trades = [
+      mkTrade({ asset_class: "crypto", direction: "long", entry_price: 100, exit_price: 130, quantity: 1, fees: 0 }) as ClosedTrade,
+      mkTrade({ asset_class: "crypto", direction: "short", entry_price: 100, exit_price: 110, quantity: 1, fees: 0 }) as ClosedTrade, // -10
+      mkTrade({ symbol: "EURUSD", asset_class: "forex", direction: "long", entry_price: 1, exit_price: 1.5, quantity: 100, fees: 0 }) as ClosedTrade, // +50
+    ];
+    const s = computeStats(trades, 1000);
+    const crypto = s.byAssetClass.find((g) => g.key === "crypto")!;
+    expect(crypto.trades).toBe(2);
+    expect(crypto.grossProfit).toBe(30);
+    expect(crypto.grossLoss).toBe(10);
+    expect(crypto.longs).toBe(1);
+    const forex = s.byAssetClass.find((g) => g.key === "forex")!;
+    expect(forex.pnl).toBe(50);
+    expect(forex.longs).toBe(1);
+    const sym = s.bySymbol.find((g) => g.key === "BTCUSDT")!;
+    expect(sym.grossProfit).toBe(30);
+    expect(sym.grossLoss).toBe(10);
+  });
+});

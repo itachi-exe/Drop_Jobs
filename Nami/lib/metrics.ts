@@ -46,6 +46,9 @@ interface GroupAcc {
   pnl: number;
   trades: number;
   wins: number;
+  grossProfit: number;
+  grossLoss: number;
+  longs: number;
 }
 
 function groupToStats(map: Map<string, GroupAcc>): GroupStat[] {
@@ -54,14 +57,24 @@ function groupToStats(map: Map<string, GroupAcc>): GroupStat[] {
     pnl: g.pnl,
     trades: g.trades,
     winRate: g.trades === 0 ? 0 : g.wins / g.trades,
+    grossProfit: g.grossProfit,
+    grossLoss: g.grossLoss,
+    longs: g.longs,
   }));
 }
 
-function accumulate(map: Map<string, GroupAcc>, key: string, p: number): void {
-  const g = map.get(key) ?? { pnl: 0, trades: 0, wins: 0 };
+function accumulate(map: Map<string, GroupAcc>, key: string, p: number, isLong: boolean): void {
+  const g =
+    map.get(key) ?? { pnl: 0, trades: 0, wins: 0, grossProfit: 0, grossLoss: 0, longs: 0 };
   g.pnl += p;
   g.trades += 1;
-  if (p > 0) g.wins += 1;
+  if (p > 0) {
+    g.wins += 1;
+    g.grossProfit += p;
+  } else if (p < 0) {
+    g.grossLoss += -p;
+  }
+  if (isLong) g.longs += 1;
   map.set(key, g);
 }
 
@@ -176,13 +189,14 @@ export function computeStats(trades: Trade[], startingBalance: number): Stats {
   const byDay: Stats["byDay"] = {};
   const bySymbol = new Map<string, GroupAcc>();
   const byStrategy = new Map<string, GroupAcc>();
+  const byAssetClass = new Map<string, GroupAcc>();
   const byWeekday = new Map<string, GroupAcc>();
   const byHour = new Map<string, GroupAcc>();
   const rHistogram = R_BUCKETS.map((bucket) => ({ bucket: bucket as string, count: 0 }));
   const durationScatter: Stats["durationScatter"] = [];
 
-  const long: GroupAcc = { pnl: 0, trades: 0, wins: 0 };
-  const short: GroupAcc = { pnl: 0, trades: 0, wins: 0 };
+  const long: GroupAcc = { pnl: 0, trades: 0, wins: 0, grossProfit: 0, grossLoss: 0, longs: 0 };
+  const short: GroupAcc = { pnl: 0, trades: 0, wins: 0, grossProfit: 0, grossLoss: 0, longs: 0 };
 
   let equity = startingBalance;
   let peak = startingBalance;
@@ -221,10 +235,12 @@ export function computeStats(trades: Trade[], startingBalance: number): Stats {
     if (p > 0) d.wins += 1;
     byDay[day] = d;
 
-    accumulate(bySymbol, t.symbol, p);
-    accumulate(byStrategy, t.strategy?.trim() || "Untagged", p);
-    accumulate(byWeekday, WEEKDAYS[new Date(t.exit_time).getUTCDay()], p);
-    accumulate(byHour, String(new Date(t.entry_time).getUTCHours()), p);
+    const isLong = t.direction === "long";
+    accumulate(bySymbol, t.symbol, p, isLong);
+    accumulate(byStrategy, t.strategy?.trim() || "Untagged", p, isLong);
+    accumulate(byAssetClass, t.asset_class, p, isLong);
+    accumulate(byWeekday, WEEKDAYS[new Date(t.exit_time).getUTCDay()], p, isLong);
+    accumulate(byHour, String(new Date(t.entry_time).getUTCHours()), p, isLong);
 
     const side = t.direction === "long" ? long : short;
     side.pnl += p;
@@ -325,9 +341,18 @@ export function computeStats(trades: Trade[], startingBalance: number): Stats {
     byDay,
     bySymbol: groupToStats(bySymbol),
     byStrategy: groupToStats(byStrategy),
+    byAssetClass: groupToStats(byAssetClass),
     byWeekday: WEEKDAY_ORDER.filter((d) => byWeekday.has(d)).map((d) => {
       const g = byWeekday.get(d)!;
-      return { key: d, pnl: g.pnl, trades: g.trades, winRate: g.trades ? g.wins / g.trades : 0 };
+      return {
+        key: d,
+        pnl: g.pnl,
+        trades: g.trades,
+        winRate: g.trades ? g.wins / g.trades : 0,
+        grossProfit: g.grossProfit,
+        grossLoss: g.grossLoss,
+        longs: g.longs,
+      };
     }),
     byHour: groupToStats(byHour).sort((a, b) => Number(a.key) - Number(b.key)),
     bestDay,
