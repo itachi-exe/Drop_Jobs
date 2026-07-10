@@ -16,6 +16,8 @@ const MAX_ITERATIONS = 12;
 export interface Turn {
   role: "user" | "assistant";
   content: string;
+  /** Attached chart screenshot (base64). Vision turns run on Claude — DeepSeek's API is text-only. */
+  image?: { media_type: "image/jpeg" | "image/png" | "image/webp" | "image/gif"; data: string };
 }
 
 export interface TurnResult {
@@ -106,7 +108,20 @@ async function claudeTurn(system: string, history: Turn[], tools: AgentTool[]): 
     max_tokens: 8000,
     thinking: { type: "adaptive" },
     system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
-    messages: history.map((t) => ({ role: t.role, content: t.content })),
+    messages: history.map((t) =>
+      t.image
+        ? {
+            role: t.role,
+            content: [
+              {
+                type: "image" as const,
+                source: { type: "base64" as const, media_type: t.image.media_type, data: t.image.data },
+              },
+              { type: "text" as const, text: t.content },
+            ],
+          }
+        : { role: t.role, content: t.content },
+    ),
     tools: tools.map((t) =>
       betaTool({
         name: t.name,
@@ -134,6 +149,13 @@ export async function runTurn(
   history: Turn[],
   tools: AgentTool[],
 ): Promise<TurnResult> {
+  const hasImage = history.some((t) => t.image);
+  if (hasImage) {
+    if (!process.env.ANTHROPIC_API_KEY) {
+      throw new Error("Chart images need the Claude engine — add ANTHROPIC_API_KEY to .env.");
+    }
+    return { text: await claudeTurn(system, history, tools), engine: "claude" };
+  }
   if (process.env.DEEPSEEK_API_KEY) {
     try {
       return { text: await deepseekTurn(system, history, tools), engine: "deepseek" };

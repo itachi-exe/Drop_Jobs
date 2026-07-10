@@ -66,6 +66,9 @@ GROUNDING — NON-NEGOTIABLE
 
 ${fs.readFileSync(path.join(__dirname, "METHODOLOGY.md"), "utf8")}
 
+CHART SCREENSHOTS
+He will send chart images. Read them through the methodology: identify the visible candles, sweeps, closures (C2/C3), CISD, wicks, EQ, liquidity levels — but describe ONLY what is actually visible. If the symbol, timeframe, or a level isn't readable in the image, say so and ask rather than guessing. Chart turns run on the Claude engine.
+
 TELEGRAM STYLE
 - Plain text only: no markdown headings, no tables, no ** bold. Short paragraphs, hyphen bullets, occasional emoji fine.
 - Keep replies under ~3000 characters. For long reviews, lead with the verdict in 2-3 sentences, then the breakdown.
@@ -104,6 +107,7 @@ bot.command("start", (ctx) =>
       "- Tell me a trade and I'll log it (you confirm before it saves)\n" +
       "- 'review my last trade' / 'where did I go wrong this week?'\n" +
       "- 'analyze EURUSD 1h' for a live TTrades-lens read\n" +
+      "- send a chart screenshot (with or without a caption) for a methodology read\n" +
       "- /reset clears our conversation",
   ),
 );
@@ -114,15 +118,47 @@ bot.command("reset", (ctx) => {
   return ctx.reply("Fresh slate. What's next?");
 });
 
-bot.on("message:text", async (ctx) => {
+type TgImage = NonNullable<Turn["image"]>;
+
+const MIME_OK: Record<string, TgImage["media_type"]> = {
+  "image/jpeg": "image/jpeg",
+  "image/png": "image/png",
+  "image/webp": "image/webp",
+  "image/gif": "image/gif",
+};
+
+async function downloadTelegramFile(fileId: string): Promise<{ data: string; bytes: number }> {
+  const file = await bot.api.getFile(fileId);
+  if (!file.file_path) throw new Error("Telegram returned no file path.");
+  if ((file.file_size ?? 0) > 4 * 1024 * 1024) throw new Error("Image too large (max 4MB).");
+  const res = await fetch(
+    `https://api.telegram.org/file/bot${process.env.TELEGRAM_BOT_TOKEN}/${file.file_path}`,
+  );
+  if (!res.ok) throw new Error(`Image download failed (${res.status}).`);
+  const buf = Buffer.from(await res.arrayBuffer());
+  return { data: buf.toString("base64"), bytes: buf.length };
+}
+
+/** The slice of grammY's context we actually use — keeps handleMessage generic across update types. */
+interface MsgCtx {
+  chat: { id: number };
+  replyWithChatAction: (action: "typing") => Promise<unknown>;
+  reply: (text: string, other?: object) => Promise<unknown>;
+}
+
+async function handleMessage(ctx: MsgCtx, text: string, image?: TgImage) {
   const chatId = ctx.chat.id;
   await ctx.replyWithChatAction("typing");
 
-  const stamped = `[${new Date().toISOString().slice(0, 16)} UTC] ${ctx.message.text}`;
-  pushTurn(chatId, { role: "user", content: stamped });
+  const stamped = `[${new Date().toISOString().slice(0, 16)} UTC] ${text}`;
+  if (image) {
+    // only the newest chart stays attached — older images are stripped to keep turns light
+    for (const turn of history.get(chatId) ?? []) delete turn.image;
+  }
+  pushTurn(chatId, { role: "user", content: stamped, image });
 
   const started = Date.now();
-  console.log(`[in] ${ctx.message.text.slice(0, 80)}`);
+  console.log(`[in] ${image ? "[image] " : ""}${text.slice(0, 80)}`);
   try {
     const { text, engine } = await runTurn(SYSTEM, history.get(chatId)! as Turn[], buildTools(chatId));
     console.log(`[out] engine=${engine} ${Date.now() - started}ms ${text.slice(0, 80).replace(/\n/g, " ")}`);
@@ -140,6 +176,41 @@ bot.on("message:text", async (ctx) => {
     const msg = error instanceof Error ? error.message : "Something broke on my side.";
     console.error(error);
     await ctx.reply(`⚠️ ${msg}`);
+  }
+}
+
+bot.on("message:text", (ctx) => handleMessage(ctx, ctx.message.text));
+
+bot.on("message:photo", async (ctx) => {
+  try {
+    const largest = ctx.message.photo.at(-1)!;
+    const { data } = await downloadTelegramFile(largest.file_id);
+    await handleMessage(
+      ctx,
+      ctx.message.caption ?? "(chart screenshot, no caption — analyze it through the methodology)",
+      { media_type: "image/jpeg", data }, // Telegram photos are always JPEG
+    );
+  } catch (e) {
+    await ctx.reply(`⚠️ ${e instanceof Error ? e.message : "Couldn't read that image."}`);
+  }
+});
+
+bot.on("message:document", async (ctx) => {
+  const doc = ctx.message.document;
+  const mime = MIME_OK[doc.mime_type ?? ""];
+  if (!mime) {
+    await ctx.reply("I can only read images (jpeg/png/webp/gif) for now.");
+    return;
+  }
+  try {
+    const { data } = await downloadTelegramFile(doc.file_id);
+    await handleMessage(
+      ctx,
+      ctx.message.caption ?? "(chart image, no caption — analyze it through the methodology)",
+      { media_type: mime, data },
+    );
+  } catch (e) {
+    await ctx.reply(`⚠️ ${e instanceof Error ? e.message : "Couldn't read that image."}`);
   }
 });
 
