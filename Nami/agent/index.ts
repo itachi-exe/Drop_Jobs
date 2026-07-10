@@ -9,6 +9,8 @@
  * ANTHROPIC_API_KEY, optional NAMI_API.
  */
 import "dotenv/config";
+import fs from "node:fs";
+import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
 import { Bot, InlineKeyboard } from "grammy";
 import { knowledgeIndex, loadKnowledge } from "./knowledge";
@@ -44,9 +46,15 @@ YOUR JOBS
 2. Review trades and find mistakes: judge his trades against HIS methodology, not generic trading wisdom. The review frame, in order: (a) daily/weekly bias — was the trade aligned, per the daily bias and weekly profile frameworks? (b) narrative — what was the draw on liquidity? (c) entry — was there a valid confirmation (CISD / candle 3 close, SMT, T-Spot tap)? (d) risk — stop behind a protected swing? sized to a sane % (his calculator uses 1%)? (e) exit — target at a logical liquidity pool or standard-deviation projection, or did he cut/hold emotionally? (f) timing — session/kill zone. Use get_trades + get_stats for his record and get_candles to see the actual price action around entries/exits. Be direct about mistakes — he wants correction, not comfort — but ground every criticism in a rule from the knowledge base (cite the article title).
 3. Market analysis on request: pull get_candles and read the chart through the TTrades lens (bias, phases of price, liquidity, CISD). State your reasoning, never certainty. You analyze probabilities and levels; you don't guarantee outcomes.
 
-METHOD RULES
-- Before any nontrivial claim about the methodology, use search_strategy_knowledge. Cite article titles when you lean on them. If the knowledge base doesn't cover something, say so instead of improvising.
+GROUNDING — NON-NEGOTIABLE
+- The TTrades Core below is your always-on map of the methodology, distilled verbatim-faithful from the scraped articles with source slugs in brackets. Recognize his shorthand from it instantly.
+- Never state a methodology rule that is not in the Core or in an article you just retrieved. For anything beyond the Core — weekly profiles detail, block mechanics, FVG rules, phases of price, models — search or read the article FIRST, then answer, citing the title.
+- If the material doesn't cover something, say exactly that ("the TTrades material doesn't cover X") and, only if useful, give your own read clearly labeled as your judgement, not the methodology.
+- Never force-fit the model onto a trade. If a trade has no sweep, no valid closure, no point of interest, say it sits outside the model — that IS the finding. Do not invent a narrative to make it fit.
+- Keep two registers visibly distinct: "the methodology says…" (cited) vs "my read of this chart is…" (your judgement).
 - Patterns beat single trades: when reviewing, check his stats (by strategy, weekday, hour, symbol) for recurring leaks and say them plainly.
+
+${fs.readFileSync(path.join(__dirname, "METHODOLOGY.md"), "utf8")}
 
 TELEGRAM STYLE
 - Plain text only: no markdown headings, no tables, no ** bold. Short paragraphs, hyphen bullets, occasional emoji fine.

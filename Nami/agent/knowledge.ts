@@ -24,8 +24,41 @@ const STOP = new Set(
 
 function tokenize(text: string): string[] {
   return (text.toLowerCase().match(/[a-z0-9][a-z0-9'-]*/g) ?? []).filter(
-    (t) => t.length > 1 && !STOP.has(t),
+    (t) => (t.length > 1 || /\d/.test(t)) && !STOP.has(t),
   );
+}
+
+/** TTrades shorthand → the wording the articles actually use. Applied to queries only. */
+const ALIASES: Record<string, string> = {
+  c1: "candle 1 sweep",
+  c2: "candle 2 closure",
+  c3: "candle 3 closure",
+  c4: "candle 4 continuation",
+  ttfm: "fractal model",
+  eq: "equilibrium",
+  dol: "draw on liquidity",
+  poi: "point of interest",
+  fvg: "fair value gap",
+  ifvg: "inversion fair value gap",
+  ob: "order block",
+  po3: "power of three accumulation manipulation distribution",
+  amd: "accumulation manipulation distribution",
+  ote: "optimal trade entry",
+  hrlr: "high resistance liquidity",
+  lrlr: "low resistance liquidity",
+  smt: "smt divergence",
+  tgif: "tgif weekly profile",
+  killzone: "kill zones",
+  killzones: "kill zones",
+  stdv: "standard deviation projections",
+  ny: "new york",
+  mss: "market structure shift",
+  bias: "daily bias",
+};
+
+function expandQuery(query: string): string {
+  const words = query.toLowerCase().split(/\s+/);
+  return words.map((w) => ALIASES[w.replace(/[^a-z0-9]/g, "")] ?? w).join(" ");
 }
 
 let cache: KnowledgeDoc[] | null = null;
@@ -60,7 +93,7 @@ export function knowledgeIndex(): string {
 
 export function searchKnowledge(query: string, k = 3): KnowledgeDoc[] {
   const docs = loadKnowledge();
-  const qTerms = tokenize(query);
+  const qTerms = tokenize(expandQuery(query));
   if (qTerms.length === 0) return [];
   const scored = docs
     .map((doc) => {
