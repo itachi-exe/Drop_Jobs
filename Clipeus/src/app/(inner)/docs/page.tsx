@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
-import { FaqAccordion } from "@/components/home/faq-accordion";
+import { FaqAccordion } from "@/components/shared/faq-accordion";
 
 export const metadata: Metadata = {
   title: "API Documentation",

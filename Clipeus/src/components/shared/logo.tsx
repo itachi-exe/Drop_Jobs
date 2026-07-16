@@ -1,4 +1,3 @@
-import Image from "next/image";
 import { cn } from "@/lib/utils/cn";
 
 export function BrandMark({
@@ -11,29 +10,20 @@ export function BrandMark({
   showWordmark?: boolean;
 }) {
   const dims = {
-    sm: { box: "h-7 w-7", img: 20, text: "text-xs" },
-    md: { box: "h-8 w-8", img: 24, text: "text-sm" },
-    lg: { box: "h-11 w-11", img: 34, text: "text-base" },
-    hero: { box: "h-16 w-16 md:h-20 md:w-20", img: 64, text: "text-lg" },
+    sm: { img: "h-14 w-14", text: "text-xs" },
+    md: { img: "h-16 w-16", text: "text-sm" },
+    lg: { img: "h-22 w-22", text: "text-base" },
+    hero: { img: "h-32 w-32 md:h-40 md:w-40", text: "text-lg" },
   }[size];
 
   return (
     <span className={cn("inline-flex items-center gap-2.5", className)}>
-      <span
-        className={cn(
-          "relative flex items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-black",
-          dims.box,
-        )}
-      >
-        <Image
-          src="/logo.png"
-          alt=""
-          width={dims.img}
-          height={dims.img}
-          className="h-[78%] w-[78%] object-contain"
-          priority={size === "hero" || size === "md"}
-        />
-      </span>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/logo.png?v=2"
+        alt=""
+        className={cn("object-contain", dims.img)}
+      />
       {showWordmark && (
         <span className={cn("font-display font-semibold tracking-tight", dims.text)}>
           Clipeus

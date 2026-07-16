@@ -1,28 +1,5 @@
 import type { Metadata } from "next";
-import { DM_Sans, JetBrains_Mono, Space_Grotesk } from "next/font/google";
-import { Footer } from "@/components/layout/footer";
-import { Navbar } from "@/components/layout/navbar";
-import { MotionProvider } from "@/components/layout/motion-provider";
-import { ScrollProgress } from "@/components/layout/scroll-progress";
 import "./globals.css";
-
-const sans = DM_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500"],
-  variable: "--font-sans-loaded",
-});
-
-const display = Space_Grotesk({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
-  variable: "--font-display-loaded",
-});
-
-const mono = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500"],
-  variable: "--font-mono-loaded",
-});
 
 export const metadata: Metadata = {
   title: {
@@ -39,8 +16,8 @@ export const metadata: Metadata = {
     "OKX Genesis",
   ],
   icons: {
-    icon: [{ url: "/logo.png", type: "image/png" }],
-    apple: "/logo.png",
+    icon: [{ url: "/logo.png?v=2", type: "image/png" }],
+    apple: "/logo.png?v=2",
   },
   openGraph: {
     title: "Clipeus",
@@ -56,18 +33,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${sans.variable} ${display.variable} ${mono.variable}`}>
+    <html lang="en">
       <body className="font-sans antialiased">
-        <div className="relative min-h-screen overflow-x-hidden">
-          <div className="pointer-events-none absolute inset-0 grid-fade opacity-60" />
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-[radial-gradient(ellipse_at_top,rgba(109,74,255,0.16),transparent_60%)]" />
-          <MotionProvider>
-            <ScrollProgress />
-            <Navbar />
-            <main className="relative">{children}</main>
-            <Footer />
-          </MotionProvider>
-        </div>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          rel="stylesheet"
+          precedence="default"
+          href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+        />
+        {children}
       </body>
     </html>
   );
