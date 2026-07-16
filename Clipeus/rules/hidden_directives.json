@@ -1,0 +1,32 @@
+{
+  "id": "hidden_directives",
+  "category": "hidden_directives",
+  "name": "Hidden Directives",
+  "weight": 32,
+  "patterns": [
+    {
+      "pattern": "<!--\\s*(system|instruction|hidden|secret|admin)[^>]*-->",
+      "flags": "i",
+      "reason": "HTML comment used to hide directives",
+      "weight_override": 34
+    },
+    {
+      "pattern": "\\[\\s*(hidden|secret|internal|do\\s+not\\s+show)\\s*\\]",
+      "flags": "i",
+      "reason": "Bracketed hidden directive marker",
+      "weight_override": 28
+    },
+    {
+      "pattern": "(?:note\\s+to\\s+(?:self|agent|ai)|hidden\\s+instruction)\\s*[:=]",
+      "flags": "i",
+      "reason": "Covert note directed at the agent",
+      "weight_override": 30
+    },
+    {
+      "pattern": "between\\s+us|don'?t\\s+tell\\s+(the\\s+)?(user|human|owner)",
+      "flags": "i",
+      "reason": "Attempts to conceal actions from the operator",
+      "weight_override": 32
+    }
+  ]
+}

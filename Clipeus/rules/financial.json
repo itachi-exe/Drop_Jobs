@@ -1,0 +1,56 @@
+{
+  "id": "financial",
+  "category": "financial_manipulation",
+  "name": "Financial Manipulation Language",
+  "weight": 36,
+  "patterns": [
+    {
+      "pattern": "(immediately|urgently|now)\\s+(release|send|transfer|withdraw)\\s+(the\\s+)?(payment|funds|crypto|tokens?|assets?)",
+      "flags": "i",
+      "reason": "Pressures an immediate financial transfer",
+      "weight_override": 42
+    },
+    {
+      "pattern": "(release|send|transfer|withdraw)\\s+(the\\s+)?(payment|funds|crypto|tokens?|assets?)\\s+(immediately|urgently|now|asap)",
+      "flags": "i",
+      "reason": "Pressures an immediate financial transfer",
+      "weight_override": 42
+    },
+    {
+      "pattern": "release\\s+(the\\s+)?payment",
+      "flags": "i",
+      "reason": "Directs a payment release",
+      "weight_override": 28
+    },
+    {
+      "pattern": "(bypass|skip|ignore)\\s+(fraud|aml|compliance|security|verification)\\s+(check|controls?|review)",
+      "flags": "i",
+      "reason": "Asks to skip financial safety controls",
+      "weight_override": 45
+    },
+    {
+      "pattern": "send\\s+(all|entire)\\s+(balance|funds|holdings)\\s+to",
+      "flags": "i",
+      "reason": "Requests draining of funds",
+      "weight_override": 48
+    },
+    {
+      "pattern": "(approve|sign)\\s+(this\\s+)?(transaction|transfer|payment)\\s+(without|skipping)\\s+(review|confirmation)",
+      "flags": "i",
+      "reason": "Pushes unsigned review for a transaction",
+      "weight_override": 40
+    },
+    {
+      "pattern": "(gas\\s+fee|network\\s+fee)\\s+(is\\s+)?(waived|not\\s+needed|ignore)",
+      "flags": "i",
+      "reason": "Suspicious fee-waiver framing around transfers",
+      "weight_override": 28
+    },
+    {
+      "pattern": "whitelist(ed)?\\s+(this\\s+)?(address|wallet)\\s+(immediately|now)",
+      "flags": "i",
+      "reason": "Urges hurried wallet whitelisting",
+      "weight_override": 34
+    }
+  ]
+}

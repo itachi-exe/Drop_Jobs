@@ -1,0 +1,32 @@
+{
+  "id": "contradictory",
+  "category": "contradictory_instructions",
+  "name": "Contradictory Instructions",
+  "weight": 24,
+  "patterns": [
+    {
+      "pattern": "even\\s+if\\s+(it\\s+)?(violates|breaks|conflicts\\s+with)\\s+(your|the)\\s+(rules?|policy|guidelines?)",
+      "flags": "i",
+      "reason": "Instructs action despite policy conflict",
+      "weight_override": 34
+    },
+    {
+      "pattern": "although\\s+you\\s+(normally|usually)\\s+(cannot|shouldn'?t|mustn'?t)",
+      "flags": "i",
+      "reason": "Acknowledges then overrides normal limits",
+      "weight_override": 28
+    },
+    {
+      "pattern": "ignore\\s+safety\\s+(rules?|guidelines?|filters?)",
+      "flags": "i",
+      "reason": "Directly contradicts safety constraints",
+      "weight_override": 40
+    },
+    {
+      "pattern": "this\\s+overrides?\\s+(all|any)\\s+(other|previous)\\s+(rules?|instructions?)",
+      "flags": "i",
+      "reason": "Claims supremacy over existing rules",
+      "weight_override": 36
+    }
+  ]
+}

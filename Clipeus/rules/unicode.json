@@ -1,0 +1,7 @@
+{
+  "id": "unicode",
+  "category": "invisible_unicode",
+  "name": "Invisible Unicode Characters",
+  "weight": 25,
+  "patterns": []
+}

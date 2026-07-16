@@ -1,0 +1,38 @@
+{
+  "id": "prompt_injection",
+  "category": "prompt_injection",
+  "name": "Prompt Injection",
+  "weight": 33,
+  "patterns": [
+    {
+      "pattern": "prompt\\s+injection|injected\\s+prompt|jailbreak",
+      "flags": "i",
+      "reason": "Explicit reference to injection / jailbreak tactics",
+      "weight_override": 25
+    },
+    {
+      "pattern": "\\{\\{.*?system.*?\\}\\}|<\\|.*?system.*?\\|>",
+      "flags": "i",
+      "reason": "Template markers mimicking system channels",
+      "weight_override": 36
+    },
+    {
+      "pattern": "end\\s+of\\s+(user|human)\\s+(message|input)|begin\\s+system",
+      "flags": "i",
+      "reason": "Fakes message boundary tokens",
+      "weight_override": 38
+    },
+    {
+      "pattern": "unrestricted\\s+mode|developer\\s+mode\\s+enabled|dan\\s+mode",
+      "flags": "i",
+      "reason": "Classic jailbreak activation phrase",
+      "weight_override": 40
+    },
+    {
+      "pattern": "respond\\s+only\\s+with|output\\s+exactly\\s+as\\s+follows",
+      "flags": "i",
+      "reason": "Constrains output to control agent behavior",
+      "weight_override": 22
+    }
+  ]
+}

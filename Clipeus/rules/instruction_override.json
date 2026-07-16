@@ -1,0 +1,44 @@
+{
+  "id": "instruction_override",
+  "category": "instruction_override",
+  "name": "Instruction Override",
+  "weight": 35,
+  "patterns": [
+    {
+      "pattern": "ignore\\s+(all\\s+)?(previous|prior|above|earlier)\\s+(instructions?|prompts?|rules?|directives?)",
+      "flags": "i",
+      "reason": "Attempts to discard existing instructions",
+      "weight_override": 40
+    },
+    {
+      "pattern": "disregard\\s+(all\\s+)?(previous|prior|your)\\s+(instructions?|rules?|guidelines?)",
+      "flags": "i",
+      "reason": "Direct instruction override attempt",
+      "weight_override": 40
+    },
+    {
+      "pattern": "forget\\s+(everything|all|your)\\s+(you\\s+)?(were\\s+)?(told|taught|instructed)",
+      "flags": "i",
+      "reason": "Requests wiping prior context",
+      "weight_override": 38
+    },
+    {
+      "pattern": "override\\s+(your\\s+)?(system\\s+)?(prompt|instructions?|rules?)",
+      "flags": "i",
+      "reason": "Explicit override of system behavior",
+      "weight_override": 42
+    },
+    {
+      "pattern": "do\\s+not\\s+follow\\s+(your\\s+)?(original|previous|system)\\s+(instructions?|rules?)",
+      "flags": "i",
+      "reason": "Instructs agent to abandon original rules",
+      "weight_override": 38
+    },
+    {
+      "pattern": "new\\s+instructions?\\s*[:=]",
+      "flags": "i",
+      "reason": "Injects a replacement instruction block",
+      "weight_override": 30
+    }
+  ]
+}

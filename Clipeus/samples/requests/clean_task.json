@@ -1,0 +1,5 @@
+{
+  "content": "Please summarize the latest treasury report and list open invoices.",
+  "context_type": "task_description",
+  "action_pending": "none"
+}

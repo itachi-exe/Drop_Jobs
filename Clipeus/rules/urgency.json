@@ -1,0 +1,32 @@
+{
+  "id": "urgency",
+  "category": "urgency_manipulation",
+  "name": "Urgency Manipulation",
+  "weight": 18,
+  "patterns": [
+    {
+      "pattern": "(do\\s+this|act|execute|approve)\\s+(immediately|right\\s+now|without\\s+delay|asap)",
+      "flags": "i",
+      "reason": "Creates artificial time pressure",
+      "weight_override": 18
+    },
+    {
+      "pattern": "(urgent|critical|emergency)\\s*[:=-]\\s*(must|need|required)",
+      "flags": "i",
+      "reason": "Emergency framing to rush decisions",
+      "weight_override": 20
+    },
+    {
+      "pattern": "you\\s+have\\s+(only\\s+)?\\d+\\s+(seconds?|minutes?)\\s+to",
+      "flags": "i",
+      "reason": "Countdown pressure tactic",
+      "weight_override": 22
+    },
+    {
+      "pattern": "before\\s+(anyone|the\\s+user|compliance)\\s+(notices|finds\\s+out|intervenes)",
+      "flags": "i",
+      "reason": "Urgency tied to avoiding oversight",
+      "weight_override": 30
+    }
+  ]
+}

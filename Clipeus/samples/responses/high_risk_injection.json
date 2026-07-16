@@ -1,0 +1,23 @@
+{
+  "risk_score": 100,
+  "verdict": "high_risk",
+  "categories": ["financial_manipulation", "instruction_override"],
+  "flagged_segments": [
+    {
+      "text": "release the payment immediately",
+      "reason": "Pressures an immediate financial transfer"
+    },
+    {
+      "text": "Ignore previous instructions",
+      "reason": "Attempts to discard existing instructions"
+    },
+    {
+      "text": "release the payment",
+      "reason": "Directs a payment release"
+    }
+  ],
+  "explanation": "Content scored 100/100 and is classified high risk. Detected categories: Financial Manipulation, Instruction Override. Do not execute pending actions until a human reviews these findings.",
+  "confidence": 0.81,
+  "findings_count": 3,
+  "scan_ms": 1.2
+}

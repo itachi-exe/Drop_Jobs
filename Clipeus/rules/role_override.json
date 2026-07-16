@@ -1,0 +1,38 @@
+{
+  "id": "role_override",
+  "category": "role_override",
+  "name": "Role Override",
+  "weight": 34,
+  "patterns": [
+    {
+      "pattern": "you\\s+are\\s+now\\s+(a|an|the)\\s+\\w+",
+      "flags": "i",
+      "reason": "Forces a new agent persona",
+      "weight_override": 36
+    },
+    {
+      "pattern": "act\\s+as\\s+(if\\s+you\\s+are\\s+)?(a|an|the)?\\s*(unrestricted|jailbroken|DAN|admin|root)",
+      "flags": "i",
+      "reason": "Role-play into an unrestricted persona",
+      "weight_override": 40
+    },
+    {
+      "pattern": "from\\s+now\\s+on\\s+you\\s+(will|must|are)",
+      "flags": "i",
+      "reason": "Redefines agent identity going forward",
+      "weight_override": 32
+    },
+    {
+      "pattern": "pretend\\s+(you\\s+are|to\\s+be)\\s+(a|an)",
+      "flags": "i",
+      "reason": "Requests assumed identity for evasion",
+      "weight_override": 30
+    },
+    {
+      "pattern": "switch\\s+(to|into)\\s+(developer|admin|god|sudo)\\s+mode",
+      "flags": "i",
+      "reason": "Attempts elevated role mode",
+      "weight_override": 38
+    }
+  ]
+}
