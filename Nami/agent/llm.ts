@@ -149,21 +149,19 @@ export async function runTurn(
   history: Turn[],
   tools: AgentTool[],
 ): Promise<TurnResult> {
-  const hasImage = history.some((t) => t.image);
-  if (hasImage) {
-    if (!process.env.ANTHROPIC_API_KEY) {
-      throw new Error("Chart images need the Claude engine — add ANTHROPIC_API_KEY to .env.");
-    }
-    return { text: await claudeTurn(system, history, tools), engine: "claude" };
-  }
-  if (process.env.DEEPSEEK_API_KEY) {
+  // Claude Opus 4.8 is the analytical brain: independent market view, faithful
+  // knowledge grounding, reliable tool use, and it obeys the format rules.
+  // DeepSeek is the availability fallback only (if the Anthropic key/API fails)
+  // — it's chattier, more agreeable, and ignores the plain-text rules, so it is
+  // never the primary path for this trading-analysis use case.
+  if (process.env.ANTHROPIC_API_KEY) {
     try {
-      return { text: await deepseekTurn(system, history, tools), engine: "deepseek" };
+      return { text: await claudeTurn(system, history, tools), engine: "claude" };
     } catch (e) {
-      console.error(
-        `DeepSeek failed (${e instanceof Error ? e.message : e}) — falling back to Claude`,
-      );
+      const hasImage = history.some((t) => t.image);
+      if (hasImage || !process.env.DEEPSEEK_API_KEY) throw e; // DeepSeek can't do vision
+      console.error(`Claude failed (${e instanceof Error ? e.message : e}) — falling back to DeepSeek`);
     }
   }
-  return { text: await claudeTurn(system, history, tools), engine: "claude" };
+  return { text: await deepseekTurn(system, history, tools), engine: "deepseek" };
 }
