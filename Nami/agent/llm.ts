@@ -43,6 +43,14 @@ export function toPlainText(s: string): string {
     ) // table rows → spaced; drop separator rows
     .replace(/^\s*[-*_]{3,}\s*$/gm, "") // horizontal rules
     .replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1 ($2)") // [text](url) → text (url)
+    // itachi wants ZERO dashes in output. Do it without mangling numbers:
+    .replace(/^[ \t]*[-–—]+[ \t]+/gm, "") // leading bullet dashes → clean line
+    .replace(/(\d[\d,.]*)\s*[-–—]\s*(?=\d)/g, "$1 to ") // 64900-65000 → 64900 to 65000
+    .replace(/\s*[–—]+\s*/g, ", ") // em/en dashes in prose → comma
+    .replace(/(\w)-(\w)/g, "$1 $2") // short-term → short term
+    .replace(/[-–—]+/g, "") // any remaining dashes → gone
+    .replace(/ +([,.])/g, "$1") // tidy space-before-punctuation
+    .replace(/[ \t]{2,}/g, " ")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
