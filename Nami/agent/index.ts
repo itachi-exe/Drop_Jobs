@@ -22,6 +22,7 @@ dns.setDefaultResultOrder("ipv4first");
 import { Bot, InlineKeyboard } from "grammy";
 import { knowledgeIndex, loadKnowledge } from "./knowledge";
 import { runTurn, type Turn } from "./llm";
+import { scanOnce, startScanner } from "./scanner";
 import { buildTools, executePending, pendingActions, NAMI_API } from "./tools";
 
 const MAX_HISTORY = 24; // turns kept per chat
@@ -108,9 +109,16 @@ bot.command("start", (ctx) =>
       "- 'review my last trade' / 'where did I go wrong this week?'\n" +
       "- 'analyze EURUSD 1h' for a live TTrades-lens read\n" +
       "- send a chart screenshot (with or without a caption) for a methodology read\n" +
+      "- I auto-scan NQ/ES/YM 4H for Candle 2s (FVG tap = high probability) and ping you; /scan for an instant check\n" +
       "- /reset clears our conversation",
   ),
 );
+
+bot.command("scan", async (ctx) => {
+  await ctx.replyWithChatAction("typing");
+  const { report } = await scanOnce();
+  await ctx.reply(`4H C2 scan (NQ/ES/YM):\n${report}`);
+});
 
 bot.command("reset", (ctx) => {
   history.delete(ctx.chat.id);
@@ -240,4 +248,19 @@ bot.catch((err) => console.error("Bot error:", err.error));
 
 const engines = [process.env.DEEPSEEK_API_KEY && "deepseek", process.env.ANTHROPIC_API_KEY && "claude-fallback"].filter(Boolean).join(" + ");
 console.log(`Nami agent up — engines: ${engines}, ${docCount} strategy articles loaded, Nami API at ${NAMI_API}.`);
-bot.start();
+startScanner((text) => bot.api.sendMessage(OWNER_ID, text));
+
+// grammY treats some polling errors (e.g. a 409 from a competing getUpdates)
+// as fatal and rejects bot.start(). Log, breathe, and resume polling.
+async function pollForever() {
+  for (;;) {
+    try {
+      await bot.start();
+      break; // clean stop
+    } catch (e) {
+      console.error("Polling crashed, restarting in 5s:", e instanceof Error ? e.message : e);
+      await new Promise((r) => setTimeout(r, 5000));
+    }
+  }
+}
+void pollForever();
