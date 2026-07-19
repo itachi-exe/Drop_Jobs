@@ -25,6 +25,28 @@ export interface TurnResult {
   engine: "deepseek" | "claude";
 }
 
+/**
+ * Force plain text for Telegram. DeepSeek ignores "no markdown" instructions,
+ * so strip it deterministically — Telegram renders raw markdown as broken
+ * characters. No-op on already-clean Claude output.
+ */
+export function toPlainText(s: string): string {
+  return s
+    .replace(/```[a-z]*\n?/gi, "") // code fences → keep content
+    .replace(/^\s{0,3}#{1,6}\s+/gm, "") // # headings → drop the marks
+    .replace(/\*\*(.+?)\*\*/gs, "$1") // **bold**
+    .replace(/__(.+?)__/gs, "$1") // __bold__
+    .replace(/`([^`]+)`/g, "$1") // `inline code`
+    .replace(/^\s{0,3}[*+]\s+/gm, "- ") // *,+ bullets → -
+    .replace(/^\s*\|.*\|\s*$/gm, (r) =>
+      /^\s*\|[\s:|-]+\|\s*$/.test(r) ? "" : r.replace(/\s*\|\s*/g, "  ").trim(),
+    ) // table rows → spaced; drop separator rows
+    .replace(/^\s*[-*_]{3,}\s*$/gm, "") // horizontal rules
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1 ($2)") // [text](url) → text (url)
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 let anthropic: Anthropic | null = null;
 
 async function runTool(tools: AgentTool[], name: string, input: unknown): Promise<string> {
@@ -149,19 +171,23 @@ export async function runTurn(
   history: Turn[],
   tools: AgentTool[],
 ): Promise<TurnResult> {
-  // Claude Opus 4.8 is the analytical brain: independent market view, faithful
-  // knowledge grounding, reliable tool use, and it obeys the format rules.
-  // DeepSeek is the availability fallback only (if the Anthropic key/API fails)
-  // — it's chattier, more agreeable, and ignores the plain-text rules, so it is
-  // never the primary path for this trading-analysis use case.
-  if (process.env.ANTHROPIC_API_KEY) {
+  // Images require Claude — DeepSeek's API is text-only.
+  const hasImage = history.some((t) => t.image);
+  if (hasImage) {
+    if (!process.env.ANTHROPIC_API_KEY) {
+      throw new Error("Chart images need the Claude engine — add ANTHROPIC_API_KEY to .env.");
+    }
+    return { text: toPlainText(await claudeTurn(system, history, tools)), engine: "claude" };
+  }
+  // DeepSeek is the main model; Claude is the availability fallback (if the
+  // DeepSeek key/API fails). Output is markdown-stripped either way.
+  if (process.env.DEEPSEEK_API_KEY) {
     try {
-      return { text: await claudeTurn(system, history, tools), engine: "claude" };
+      return { text: toPlainText(await deepseekTurn(system, history, tools)), engine: "deepseek" };
     } catch (e) {
-      const hasImage = history.some((t) => t.image);
-      if (hasImage || !process.env.DEEPSEEK_API_KEY) throw e; // DeepSeek can't do vision
-      console.error(`Claude failed (${e instanceof Error ? e.message : e}) — falling back to DeepSeek`);
+      if (!process.env.ANTHROPIC_API_KEY) throw e;
+      console.error(`DeepSeek failed (${e instanceof Error ? e.message : e}) — falling back to Claude`);
     }
   }
-  return { text: await deepseekTurn(system, history, tools), engine: "deepseek" };
+  return { text: toPlainText(await claudeTurn(system, history, tools)), engine: "claude" };
 }

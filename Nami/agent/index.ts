@@ -255,7 +255,7 @@ bot.callbackQuery("discard", async (ctx) => {
 
 bot.catch((err) => console.error("Bot error:", err.error));
 
-const engines = [process.env.ANTHROPIC_API_KEY && "claude(primary)", process.env.DEEPSEEK_API_KEY && "deepseek(fallback)"].filter(Boolean).join(" + ");
+const engines = [process.env.DEEPSEEK_API_KEY && "deepseek(primary)", process.env.ANTHROPIC_API_KEY && "claude(fallback)"].filter(Boolean).join(" + ");
 console.log(`Nami agent up — engines: ${engines}, ${docCount} strategy articles loaded, Nami API at ${NAMI_API}.`);
 startScanner((text) => bot.api.sendMessage(OWNER_ID, text));
 
