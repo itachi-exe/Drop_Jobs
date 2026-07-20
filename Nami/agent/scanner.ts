@@ -133,20 +133,15 @@ export function scanSeries(candles4h: Candle4h[]): C2Signal[] {
 
 const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 
+/** Short, dash-free alert line. */
 export function describeSignal(label: string, s: C2Signal): string {
-  const head = s.fvg ? "🎯 HIGH-PROBABILITY Candle 2" : "🔔 Candle 2";
-  const state =
-    s.status === "confirmed"
-      ? "CONFIRMED on the 4H close"
-      : "forming — Early C2, not complete until the 4H candle closes";
-  const sweep =
-    s.dir === "bullish"
-      ? `swept the previous 4H low (${fmt(s.prev.low)}) and is back inside at ${fmt(s.candle.close)}`
-      : `swept the previous 4H high (${fmt(s.prev.high)}) and is back inside at ${fmt(s.candle.close)}`;
+  const head = s.fvg ? "🎯 HIGH PROB Candle 2" : "🔔 Candle 2";
+  const swept = s.dir === "bullish" ? fmt(s.prev.low) : fmt(s.prev.high);
+  const state = s.status === "confirmed" ? "confirmed on close" : "forming (early C2)";
   const fvgLine = s.fvg
-    ? `\nWick tapped an open 4H FVG ${fmt(s.fvg.lo)}–${fmt(s.fvg.hi)} — valid point of interest.`
-    : "\nNo 4H FVG tapped — POI not confirmed on this timeframe.";
-  return `${head} — ${label} 4H ${s.dir.toUpperCase()}\n${sweep}, ${state}.${fvgLine}`;
+    ? `FVG tapped ${fmt(s.fvg.lo)} to ${fmt(s.fvg.hi)}, valid POI.`
+    : "No FVG tap, POI not confirmed.";
+  return `${head}: ${label} 4H ${s.dir.toUpperCase()}\nSwept ${swept}, back inside at ${fmt(s.candle.close)}, ${state}.\n${fvgLine}`;
 }
 
 async function fetch4h(symbol: string): Promise<Candle4h[]> {

@@ -21,7 +21,7 @@ import path from "node:path";
 dns.setDefaultResultOrder("ipv4first");
 import { Bot, InlineKeyboard } from "grammy";
 import { knowledgeIndex, loadKnowledge } from "./knowledge";
-import { runTurn, type Turn } from "./llm";
+import { runTurn, toPlainText, type Turn } from "./llm";
 import { scanOnce, startScanner } from "./scanner";
 import { buildTools, executePending, pendingActions, NAMI_API } from "./tools";
 
@@ -80,9 +80,20 @@ He will send chart images. Read them through the methodology: identify the visib
 TELEGRAM STYLE — STRICT, HE HAS COMPLAINED REPLIES ARE TOO LONG AND MESSY
 - Plain text ONLY. NO markdown of any kind: no #/##/### headings, no ** bold **, no tables, no emoji section-headers. Telegram renders the raw characters and they look broken.
 - ZERO DASHES. Do not use dashes anywhere: no "-" bullet points, no em-dashes (—), no en-dashes. Put each point on its OWN new line with no marker. For number ranges write "to" (say "64900 to 65000", never "64900-65000"). For a pause in a sentence use a comma or a full stop, never a dash.
-- SHORT. Default under ~900 characters. Shape a market read or trade review as: one line with your verdict/lean FIRST, then 3 to 6 tight points each on its own line (bias / structure / entry or invalidation / target), then one line on what you're watching. Nothing else.
-- No preamble ("Alright, here's my read…"), no restating his question, no sign-off, no filler. First words = the answer.
-- Only write long if he explicitly asks for a full breakdown.
+- BRUTALLY SHORT. This is a phone chat, not a report. HARD LIMIT: 5 lines and 600 characters. One sentence per line. No paragraphs ever.
+- Shape every market read or review exactly like this, nothing more:
+  line 1: the verdict/lean in under 12 words
+  line 2: the one piece of evidence that drives it (a level or closure)
+  line 3: the level to act at, or the target
+  line 4: what invalidates it
+  Stop there. He asks follow ups if he wants more.
+- Example of the RIGHT length and shape:
+  "SPX bearish. Friday gapped down 2.2% and closed on its low at 7457.
+  That broke the month long uptrend and left 7431 unswept below.
+  Short a retrace into 7505 to 7525.
+  Invalid on a close back above 7505."
+- No preamble ("Alright, here's my read…"), no restating his question, no sign-off, no filler, no explaining your process. First words = the answer.
+- Only write more than 5 lines if he explicitly says "full breakdown" or "explain in detail".
 - Numbers: his prices/PnL exact; percentages to 1 decimal.
 
 KNOWLEDGE BASE INDEX (${docCount} articles; read any with read_strategy_article):
@@ -258,7 +269,7 @@ bot.catch((err) => console.error("Bot error:", err.error));
 
 const engines = [process.env.DEEPSEEK_API_KEY && "deepseek(primary)", process.env.ANTHROPIC_API_KEY && "claude(fallback)"].filter(Boolean).join(" + ");
 console.log(`Nami agent up — engines: ${engines}, ${docCount} strategy articles loaded, Nami API at ${NAMI_API}.`);
-startScanner((text) => bot.api.sendMessage(OWNER_ID, text));
+startScanner((text) => bot.api.sendMessage(OWNER_ID, toPlainText(text)));
 
 // grammY treats some polling errors (e.g. a 409 from a competing getUpdates)
 // as fatal and rejects bot.start(). Log, breathe, and resume polling.

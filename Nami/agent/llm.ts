@@ -55,6 +55,17 @@ export function toPlainText(s: string): string {
     .trim();
 }
 
+/**
+ * Hard ceiling on reply length. DeepSeek ignores "be brief" prompts, so cap it
+ * deterministically — cut at the last sentence/line boundary under `max`.
+ */
+export function clampLength(s: string, max = 700): string {
+  if (s.length <= max) return s;
+  const cut = s.slice(0, max);
+  const b = Math.max(cut.lastIndexOf(".\n"), cut.lastIndexOf(". "), cut.lastIndexOf("\n"), cut.lastIndexOf("? "), cut.lastIndexOf("! "));
+  return (b > max * 0.4 ? cut.slice(0, b + 1) : cut).trim();
+}
+
 let anthropic: Anthropic | null = null;
 
 async function runTool(tools: AgentTool[], name: string, input: unknown): Promise<string> {
@@ -99,7 +110,7 @@ async function deepseekTurn(system: string, history: Turn[], tools: AgentTool[])
       },
       body: JSON.stringify({
         model: DEEPSEEK_MODEL,
-        max_tokens: 4000,
+        max_tokens: 500,
         messages,
         tools: toolDefs,
       }),
@@ -185,17 +196,17 @@ export async function runTurn(
     if (!process.env.ANTHROPIC_API_KEY) {
       throw new Error("Chart images need the Claude engine — add ANTHROPIC_API_KEY to .env.");
     }
-    return { text: toPlainText(await claudeTurn(system, history, tools)), engine: "claude" };
+    return { text: clampLength(toPlainText(await claudeTurn(system, history, tools))), engine: "claude" };
   }
   // DeepSeek is the main model; Claude is the availability fallback (if the
   // DeepSeek key/API fails). Output is markdown-stripped either way.
   if (process.env.DEEPSEEK_API_KEY) {
     try {
-      return { text: toPlainText(await deepseekTurn(system, history, tools)), engine: "deepseek" };
+      return { text: clampLength(toPlainText(await deepseekTurn(system, history, tools))), engine: "deepseek" };
     } catch (e) {
       if (!process.env.ANTHROPIC_API_KEY) throw e;
       console.error(`DeepSeek failed (${e instanceof Error ? e.message : e}) — falling back to Claude`);
     }
   }
-  return { text: toPlainText(await claudeTurn(system, history, tools)), engine: "claude" };
+  return { text: clampLength(toPlainText(await claudeTurn(system, history, tools))), engine: "claude" };
 }
